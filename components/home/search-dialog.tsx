@@ -6,9 +6,13 @@ import { formatCartMoney } from "@/lib/cart/domain";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "@/components/ui/icon";
-import { categories } from "@/lib/categories";
+import type { Category } from "@/lib/categories";
 
-export function SearchDialog() {
+export function SearchDialog({
+  categories,
+}: {
+  categories: readonly Category[];
+}) {
   const instanceId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);

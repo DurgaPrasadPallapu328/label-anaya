@@ -1,16 +1,14 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { categories } from "@/lib/categories";
+import { getCategories } from "@/lib/category-api";
 import { getProducts } from "@/lib/products";
 import { Breadcrumbs } from "@/components/shop/breadcrumbs";
 import { ProductGrid } from "@/components/shop/product-grid";
 import { BrandLoader } from "@/components/ui/brand-loader";
 
-export function generateStaticParams() {
-  return categories.map((category) => ({ category: category.slug }));
-}
-
-type CategoryPageProps = { params: Promise<{ category: string }> };
+type CategoryPageProps = {
+  params: Promise<{ category: string }>;
+};
 
 export default function CategoryPage({ params }: CategoryPageProps) {
   return (
@@ -22,9 +20,17 @@ export default function CategoryPage({ params }: CategoryPageProps) {
 
 async function CategoryContent({ params }: CategoryPageProps) {
   const { category: slug } = await params;
-  const category = categories.find((category) => category.slug === slug);
+
+  const categories = await getCategories();
+
+  const category = categories.find(
+    (category) => category.slug === slug
+  );
+
   if (!category) notFound();
+
   const categoryProducts = await getProducts(category.slug);
+
   return (
     <>
       <Breadcrumbs current={category.name} />

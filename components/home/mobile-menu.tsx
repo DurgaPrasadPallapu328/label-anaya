@@ -3,12 +3,18 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
-import { categories } from "@/lib/categories";
+import type { Category } from "@/lib/categories";
 import { getCartItemCount } from "@/lib/cart/domain";
 import { useCart } from "@/lib/cart/store";
 import { openCartDrawer } from "@/lib/cart/drawer";
 
-export function MobileMenu({ currentPage = "home" }: { currentPage?: "home" | "cart" | "product" | "wishlist" }) {
+export function MobileMenu({
+  currentPage = "home",
+  categories,
+}: {
+  currentPage?: "home" | "cart" | "product" | "wishlist";
+  categories: readonly Category[];
+}) {
   const { items } = useCart();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);

@@ -3,9 +3,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
-import { categories } from "@/lib/categories";
+import type { Category } from "@/lib/categories";
 
-export function ShopDropdown() {
+export function ShopDropdown({
+  categories,
+}: {
+  categories: readonly Category[];
+}) {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);

@@ -1,551 +1,187 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Label Anaya Storefront
 
-## Getting Started
+## 1. Project Overview
 
-First, run the development server:
+Label Anaya is a customer-facing fashion e-commerce website for browsing clothing collections, exploring products, saving favorites, and managing a shopping bag. Category integration with the shared Label Anaya backend is implemented. Products remain locally defined sample data, and shopping state remains in the browser; authentication and Buy Now checkout are demos, with no real orders or payments.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Related repositories:
+
+- `label-anaya` — Customer-facing website (this repository; documentation audited on `Durga_staging`).
+- `label-anaya-admin` — Administrative dashboard.
+- `label-anaya-backend` — Shared backend services.
+
+The storefront retrieves categories from the shared backend through `GET /api/categories`. Product API, admin dashboard, inventory, and transaction integration remain pending.
+
+## 2. Tech Stack
+
+- **Framework:** Next.js **16.4.5** App Router, React/React DOM **19.3.0**, and TypeScript **5** with strict checking.
+- **Styling:** Tailwind CSS **4** through `@tailwindcss/turbopack`, plus component CSS and system serif fonts. No third-party UI library is installed; dialogs, SVG icons, and animations are custom.
+- **State:** React state and custom `useSyncExternalStore` stores; browser `localStorage` and `sessionStorage`. No Redux, Zustand, or Context provider is used.
+- **API fetching:** Native server-side `fetch` in `lib/category-api.ts`; no API-client SDK is needed. Server Components fetch category data and pass it to interactive navigation/search components.
+- **Remote images:** `next/image` supports Cloudinary category images through the HTTPS host and upload-path allowlist in `next.config.ts`.
+- **Tooling:** ESLint **9** with Next.js rules and Node's built-in test runner. No authentication, database, payment, or API-client SDK is installed.
+
+**Shared backend infrastructure:** Cloudinary hosts the returned category images. Neon PostgreSQL is the reported category store; database persistence is outside this repository and cannot be independently verified from storefront code. Neither service requires a database or media-upload SDK in the storefront.
+
+`next.config.ts` enables Cache Components, partial prefetching, and agent feedback, and configures the Tailwind Turbopack CSS loader. Styling uses namespaced plain CSS; inspect that loader before introducing CSS Modules.
+
+## 3. Project Structure
+
+```text
+app/                    # Routes, layouts, loading fallback, metadata, global styles
+  shop/[category]/      # Backend category lookup with local sample product grid
+  products/[slug]/      # Shared product details template
+  cart/, wishlist/      # Local shopping pages
+  login/, checkout/     # Demo sign-in and Buy Now checkout
+components/
+  home/                 # Header, menus, search, hero, categories, branding
+  shop/                 # Product cards/gallery/purchase, wishlist, demo checkout
+  cart/                 # Cart page/drawer, removal dialog, cart animation hook
+  ui/                   # Icons, branded loaders, floating social controls
+lib/                    # Category API/types, sample products, purchase/wishlist/support utilities
+  category-api.ts       # Server-side category fetching through the shared backend
+  categories.ts         # Category interface only; no hardcoded category array
+  products.ts           # Local sample products and filtering
+  cart/                 # Cart domain, store, storage, badge, checkout contract
+public/images/          # Brand/hero/category assets and sample product SVGs
+reference/              # Design handoff DOCX and homepage/cart reference images
+docs/pages/cart.md      # Detailed cart data and backend integration guidance
+tests/                  # Cart, badge, animation, and product details tests
+proxy.ts                # Async slug validation: backend categories, local products; 404/503 handling
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Hooks live alongside their stores/components, including `useCart`, `useWishlist`, and `useCartFlight`; there are no separate `hooks/`, `contexts/`, or `utils/` directories.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 4. Pages & Features
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+**Working** means implemented with backend categories or the current sample products/browser state, as described below. **Demo** means a working simulation without production services. **Placeholder** means incomplete content or UI.
 
-## Learn More
+| Route | Current implementation | Status |
+| --- | --- | --- |
+| `/` | Collection 01 hero, Shop the Collection, backend category cards and shared navigation | Working with backend categories |
+| `/shop` | All 40 sample products in a responsive grid | Working with mock data |
+| `/shop/[category]` | Backend category validation/name; local sample products filtered by category slug | Working with backend categories and sample products |
+| `/products/[slug]` | Sample product gallery, pricing, purchase controls, information panels, related products; backend category breadcrumb | Working local controls; demo/content gaps below |
+| `/wishlist` | Saved products, heart-based removal, empty state | Working locally |
+| `/cart` | Items, quantity changes, confirmed removal, summary, Continue Shopping | Working locally; checkout disabled |
+| `/login` | Credential-free temporary demo session | Demo |
+| `/checkout` | Isolated Buy Now selection, total, and inline demo completion | Demo |
 
-To learn more about Next.js, take a look at the following resources:
+Category routes and names come from the backend, without a fixed category list or category `generateStaticParams`. The local sample products use `kurtis`, `co-ord-sets`, `dresses`, `ethnic-wear`, and `western-wear`; backend slugs must match these values to populate their sample grids. A backend category without matching sample products shows the existing empty-collection state. Invalid product/category slugs are rejected by the proxy and page lookup; category service failures are handled as described below.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+**Homepage, navigation & search — working.** A sticky header contains the animated gold brand mark, desktop Shop All/category dropdown, mobile menu, search, wishlist, bag, and account controls. The hero uses separate desktop/mobile images and links to `/shop`. Homepage cards use backend category names, slugs, and Cloudinary images; desktop and mobile category links use the same backend data source. Search opens a dialog with an input and immediate suggestions, keyboard navigation, product prices, and empty results. It filters the fetched categories and local sample products in the browser, without a search API request. Existing card/menu layouts, responsive styles, and navigation interactions are retained. The mobile layout also shows brand benefit statements; no announcement bar is implemented.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+**Catalog & product details — local functionality with placeholder content.** Cards link to details and display names, INR prices, placeholder images, and wishlist hearts. Grids use two/mobile, three/tablet, and four/desktop columns; filters and sorting are not implemented. Development-only discount previews appear on four products. Details provide selectable main images, vertical desktop thumbnails, horizontal mobile/tablet thumbnails, contain-fit images, and a keyboard-accessible enlarge dialog. All products share five labelled sample views: front, back, side, neckline, and sleeve/embroidery; these are not garment photographs. Size and whole-number quantity validation support configured limits, with a 99-per-line cap. Enabled demo sizes do not establish stock availability. Product breadcrumbs and the information accordion resolve the category name/link from backend categories using the sample product's `categorySlug`; if no category matches, those category elements are omitted. Other product facts and sizes remain local; descriptions, fabric/care, measurements, and delivery terms remain incomplete. Related products reuse existing cards.
 
-## Deploy on Vercel
+<a id="shopping-cart--implementation-and-user-experience"></a>
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**Cart & bag — working locally.** Add to Cart needs no login, merges matching product/size variants, and keeps different sizes separate. The header bag opens the shared modal drawer; `/cart` provides the full responsive page. Both support quantity changes, removal confirmation, empty/loading states, image fallbacks, and subtotal/count updates. Cancellation preserves the selected line; confirmation removes only that line. Totals use integer paise and exclude shipping, displayed as “At checkout.” Continue Shopping sits in the cart heading row and links to the homepage categories. Proceed to Checkout is unavailable in both cart views. Development mode adds an explicit **Add demo item** control; production excludes it.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**Wishlist — working locally.** Product-card hearts toggle saved products; the wishlist page shows their count, allows removal, and provides an Explore Collection link when empty. No account is required.
 
-## Shopping Cart — Implementation and User Experience
+**Authentication & checkout — demo only.** Buy Now validates the selected size/quantity and stores only that selection separately from the bag. Without a demo session it opens `/login`, then `/checkout`. Sign-in collects no credentials and sets a browser-session marker; it provides no authentication or secure session. Checkout shows the selected item and total; completion clears the selection and displays an inline message without changing the bag, taking payment, or creating an order. Signup, credential validation, password reset, customer information/address forms, payment UI/services, an order confirmation route, and order tracking are not implemented. The demo routes are also present in production builds.
 
-The cart is available at `/cart`. Run `npm run dev` and use **Add demo item** on the
-cart page to preview the development-only Sage A-Line Kurti Set. New carts are empty;
-production has no demo controls and does not read development cart storage.
+<a id="responsive-layout-sticky-navigation-product-gallery-and-cart-animation"></a>
 
-### Responsive controls and action placement
+**Loading, animations & support — implemented UI.** Label Anaya loaders cover startup, delayed link navigation, and route Suspense fallbacks. Add to Cart immediately updates the store and uses a decorative two-second burgundy bird flight before opening the bag after a short pause; reduced motion skips the flight. Floating Instagram and optionally configured WhatsApp links open external services. WhatsApp pre-fills an editable enquiry without sending it automatically; account registration/ownership is not verified by the application. Keyboard controls, focus handling, live status messages, and reduced-motion styles are implemented; broader device/accessibility verification remains necessary.
 
-- Below 1024px, the remove control is an olive trash icon with a 44 × 44px touch
-  target. The visible **Remove** label is hidden; the accessible name includes the
-  product name.
-- At 1024px and wider, the same button shows the icon and **Remove** label together.
-  Both activate the same removal-confirmation flow.
-- Mobile actions follow the summary in this order: **Continue Shopping**, then
-  **Proceed to Checkout**. Only one Continue Shopping link is visible and focusable
-  at each breakpoint. The shared link component is reused in responsive locations.
-- Desktop keeps its two-column layout: Continue Shopping below the product cards
-  on the left, with checkout inside the Order Summary panel on the right.
-- Continue Shopping links to the existing homepage category section. Checkout
-  keeps its coming-soon behavior until the backend is available. It is focusable
-  with `aria-disabled="true"`, so keyboard users can read the explanation; clicking
-  it or pressing Enter/Space does not start checkout.
+## 5. State Management & Backend Integration
 
-### Removing an item
+| Data | Current source and persistence |
+| --- | --- |
+| Products | Static sample array in `lib/products.ts`; `getProducts()` only filters local data. No product API or database persistence. |
+| Categories | Shared backend through `lib/category-api.ts`; `lib/categories.ts` defines only the `Category` interface. No browser persistence or hardcoded fallback array. |
+| Cart | Custom external store and validated, versioned `localStorage`: `label-anaya:cart:development:v1` in development; `label-anaya:cart:v1` otherwise. |
+| Wishlist | Custom external store; catalog product IDs in `localStorage` under `label-anaya:wishlist:v1`. |
+| User authentication | Demo marker in `sessionStorage` under `label-anaya:session:demo`; no authenticated user, cookies, or server session. |
+| Checkout information | Buy Now lines in `sessionStorage` under `label-anaya:buy-now:demo`; completion state exists only in React state. No customer/address storage. |
+| Orders | No creation, retrieval, or persistence. |
 
-Clicking the remove control opens a small native modal dialog titled **Remove from
-cart?**. Its message names the selected product. Nothing is deleted on the first click.
+Cart and wishlist survive reloads and synchronize same-origin tabs through storage events. Blocked storage leaves them usable in memory; cart UI shows a persistence notice. Demo session/selection data is scoped to the browser tab/session. There is no account or cross-device synchronization.
 
-**Cancel**, Escape, or clicking the backdrop closes the dialog without changing the
-cart, quantity, totals, badge, or persistence. **Remove** deletes only the selected
-cart line/variant through the existing store action, updates the subtotal and badge,
-and persists the change. Removing the last item shows the empty-cart state.
+**Category data flow:** Server Components and `proxy.ts` call `getCategories()`, which reads server-side `BACKEND_API_URL` and fetches `${baseUrl}/categories` with GET. With the local configuration below, this resolves to `http://localhost:3001/api/categories`. The expected JSON response is `{ data: Category[] }`; each category has string fields `id`, `name`, `slug`, and `image`. The helper returns `result.data` without runtime schema validation. The server-rendered header passes the records as props to the desktop dropdown, mobile menu, and search dialog; homepage cards and category/product pages also fetch through the helper.
 
-The dialog initially focuses Cancel, contains Tab/Shift+Tab focus, blocks background
-interaction, and has an accessible title and description. Cancel returns focus to
-the original remove control. After deletion, focus moves to a remaining remove
-control or the cart heading if the bag is empty.
+**Caching:** Category fetching explicitly uses `cache: "no-store"` to bypass persistent fetch caching. No category revalidation interval or cache tags are configured, despite global Cache Components support. Identical GETs can be memoized within a server render; proxy validation runs separately. Development HMR can reuse fetch responses until navigation or a full reload.
 
-### Desktop tooltip
+**Loading and errors:**
 
-On desktop devices with a fine pointer and hover support, hovering the remove button
-for 250ms displays **Remove this item from your cart**. Keyboard focus exposes the
-same tooltip immediately, and `aria-describedby` supplies its description. Escape,
-blur, leaving the hover target, scrolling, resizing, or opening confirmation dismisses
-it. Its position is clamped to the viewport and flips below the button near the top
-edge. Touch-only devices do not show a visual tooltip.
+- The helper throws when `BACKEND_API_URL` is missing or the response is non-successful; network and JSON parsing failures also propagate. It adds no retries, explicit timeout, or fallback dataset.
+- Homepage cards render a Suspense loading message, an empty message for no categories, or a temporary-unavailability message on failure; failures are logged.
+- The header renders with an empty category list while loading and logs fetch failures. General links and local product search remain available, while category links/suggestions are absent.
+- `proxy.ts` validates `/shop/:category` against backend categories and `/products/:slug` against local products. Unknown slugs rewrite to `/404` with HTTP 404; category-fetch failures are logged and return HTTP 503, “Service temporarily unavailable.”
+- Category pages and product details use Suspense for loading but do not catch category-fetch errors. Those errors propagate to Next.js error handling; product details therefore depend on category service availability even though products are local.
 
-### Cart data, images, and backend integration
+Category reads are the implemented backend connection; there are no storefront API route handlers or Server Actions for products or shopping transactions. `CheckoutGateway.createSession` is an interface only; `buildCheckoutRequest` prepares product/variant IDs and quantities. Future integration must authenticate users and validate catalog IDs, stock, prices, shipping, and totals on the server before payment/order creation. Browser snapshots and the demo marker must never authorize transactions. The design handoff's Supabase/Razorpay suggestions are planning references; neither is installed or connected. See [cart integration guidance](docs/pages/cart.md) for the existing data boundaries.
 
-Quantity controls update integer-paise subtotals and the shared header/mobile-menu
-badge. Versioned localStorage preserves the bag across reloads and synchronizes tabs;
-blocked storage falls back to the current tab with a notice. Availability limits,
-empty-state behavior, and persistence validation remain in the data layer.
+## 6. Local Development
 
-Product image URLs are optional/nullable. Missing, invalid, or failed images display
-the shopping bag icon and **Product Image Coming Soon** in the same reserved image
-slot. A new valid URL loads automatically without resizing that slot. No product
-image files are bundled with the demo.
+Use **Node.js 22.18+** (or a newer compatible release) and npm; the tests rely on Node's TypeScript stripping.
 
-Product/variant IDs, prices, image URLs, and availability can come from a future API
-without changing the cart presentation. Checkout is disabled until a backend can
-verify current prices, shipping, and availability. Locally stored prices and stock
-claims must never authorize payment. Shipping is shown as **At checkout**; the current
-total excludes shipping. See [the cart integration guide](docs/pages/cart.md) for
-data shapes, storage boundaries, and the checkout gateway contract.
+Run the shared `label-anaya-backend` service alongside the storefront, with the backend listening on **port 3001**. Configure its database/media services in that repository. Set the storefront's server-side API base URL in ignored `.env.local`:
 
-### Verification
+```dotenv
+BACKEND_API_URL=http://localhost:3001/api
+```
 
-Available checks:
+The `/api` prefix belongs in the base URL because the helper appends `/categories`; use no trailing slash. Restart development after changing configuration. From this repository, start the storefront on its default **port 3000**:
 
 ```bash
-npm run test:cart
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). Available validation commands:
+
+```bash
 npm run lint
 npx tsc --noEmit
+npm run test:cart
+node --experimental-strip-types --test tests/*.test.mjs
 npm run build
 ```
 
-The cart tests use Node's built-in test runner and TypeScript stripping (Node 22.18+).
-For manual verification, add the demo item and check icon-only removal and action
-order at 320, 375, and 390px; then check the icon/text button, tooltip, and two-column
-placement at 1024px and wider. Cancel must leave the stored snapshot unchanged.
-Confirm removal with two variants to verify that only the chosen line is deleted,
-then remove the last item to check the empty state and focus fallback. Also check
-quantity changes, subtotal/badge updates, reload persistence, and homepage/search.
+`test:cart` runs the cart domain/checkout tests; the direct Node command runs all four test files. There is no dedicated type-check or all-tests npm script. Use `npm start` after a production build.
 
-Verified for these refinements:
+`BACKEND_API_URL` and a reachable backend are required for category-dependent features. Database connection strings and Cloudinary secrets belong in the backend environment; keep credentials out of source control and public variables. This storefront has no authentication/payment service configuration.
 
-- `npm run test:cart`: all 8 domain/checkout tests passed.
-- `npm run lint`, `npx tsc --noEmit`, and `npm run build`: passed.
-- Chrome checks at 320, 375, 390, 430, 768, 1024, 1440, and 1920px passed: responsive
-  remove labels/44px mobile targets, one visible Continue Shopping link, mobile action
-  order, unchanged desktop placement, image placeholders, and no horizontal overflow.
-- Dialog checks passed for Cancel/Escape/backdrop without storage mutation, initial
-  Cancel focus, Tab/Shift+Tab trapping, blocked background focus, exact-variant removal,
-  focus restoration, totals/badge updates, persistence, and the last-item empty state.
-- Tooltip checks passed for delayed hover, keyboard focus, Escape/pointer-leave
-  dismissal, viewport clamping/top-edge flipping, and hiding during confirmation.
-- Quantity, reload persistence, cross-tab pending-line cancellation, Continue Shopping,
-  homepage/navigation/search regressions, and production smoke tests passed. Both mobile
-  actions were keyboard-reachable; Enter/Space did not activate unavailable checkout.
-  Chrome's accessibility tree exposed the dialog title, description, and modal state.
+Optional **`NEXT_PUBLIC_WHATSAPP_NUMBER`**, in ignored `.env.local` or the hosting build environment, enables WhatsApp links when it is a valid international digits-only number. Leave it unset to hide those links. It is public build-time configuration: restart development or rebuild/redeploy after changes.
 
-Known limitations: real catalog, authenticated server-cart persistence, shipping,
-inventory verification, payment, and checkout remain pending backend integration.
-Physical-device touch and assistive-technology checks should complement browser
-automation; automated browser checks do not certify screen-reader behavior.
+## 7. Development Status & Next Steps
 
-## Product details and demo Buy Now
+**Completed**
 
-`app/products/[slug]/page.tsx` resolves URL parameters inside Suspense and composes
-breadcrumbs, ProductImageGallery, the existing price formatter, and ProductPurchase.
-All 40 catalog products use it; the proxy rejects unknown slugs with HTTP 404.
+- [x] Responsive homepage/navigation, local catalog search, collection grids, and product routes.
+- [x] Shared backend category integration: homepage cards, desktop/mobile navigation, search suggestions, category routing/validation, and product category breadcrumbs, with Cloudinary remote-image support.
+- [x] Interactive sample gallery, validated purchase controls, persistent local cart/drawer, confirmed removal, and wishlist.
+- [x] Branded loaders, cart delivery animation, and external social/support link UI.
 
-ProductImageGallery accepts `ProductImage[]` with unique id, src, alt, and label.
-The five demo SVG slots are explicitly labelled samples, not garment photographs.
-Replace each src with an existing photograph of the same product and update alt/label
-for front, back, side, neckline, sleeve/embroidery, fabric, or dupatta details.
-Legacy products with only image still work. Images use portrait contain sizing,
-reduced-motion-aware fades, keyboard-accessible thumbnails, and a native modal
-with previous/next, arrows, Escape, focus containment, and focus restoration.
-Desktop keeps a vertical thumbnail rail beside the image and scrolls that rail only
-when the available height requires it; mobile puts a horizontal row below the image.
-Failed image requests fall back to the existing product placeholder.
+**Partially Completed**
 
-Optional per-product sizes contain size (S/M/L/XL), enabled, and optional maxQuantity.
-Demo products have varying size lists with unknown stock; enabled is demo configuration
-not a real availability claim. Quantity has minus/plus controls and an editable input,
-validated against known limits and the existing 99-item application cap.
+- [ ] Product catalog: mock records, generic sample images, unknown stock, and incomplete product/care/fit/delivery content.
+- [ ] Authentication and Buy Now checkout: functional demos only; cart checkout remains disabled.
 
-Add to Cart uses existing cartActions, persistence, variant keys, badge subscriptions,
-and monetary snapshots in paise. Matching product/size merges; different sizes stay
-separate. No login is required. Existing cart removal and normal checkout remain unchanged.
+**Pending, in priority order**
 
-Buy Now validates through preparePurchase and the existing buildCheckoutRequest, storing
-only the chosen line in sessionStorage. A missing demo session leads to /login and
-explicit credential-free demo sign-in, then /checkout. Demo checkout uses that isolated
-selection and never mutates the persisted bag. Completion takes no payment and creates
-no order. Authentication and payment services are not connected.
+- [ ] Integrate product APIs and the admin dashboard, connect inventory/product media services, and replace sample content with verified product data.
+- [ ] Implement real signup/login, secure sessions, and authorized account/cart/wishlist persistence.
+- [ ] Add customer/shipping forms, server-validated checkout, verified payments, durable orders, confirmation, and tracking; isolate or retire production demo flows.
+- [ ] Confirm shipping/returns/privacy terms and support destinations; complete device/browser/accessibility and end-to-end checkout checks, including narrow-screen header behavior at high zoom.
+- [ ] Complete and verify production deployment of the storefront and shared backend, including API configuration and remote-image delivery.
 
-For backend integration, replace dummy catalog queries, obtain authoritative variant/stock
-data, and implement CheckoutGateway.createSession with authenticated server validation
-of product IDs, variants, quantities, pricing, totals, and redirect destinations. Never
-trust local storage prices or the demo session as authentication. Keep dummy checkout
-separate from production orders/payments until the catalog and backend are ready.
+**Documentation drift:** The reference handoff predates implementation and postpones favorites despite the working wishlist. The cart guide still describes older Continue Shopping placement. These references are not evidence of current feature completion.
 
-### Product details verification
+**Known source inconsistencies:** Shop pages inherit Home's active navigation state. Social controls check for a fullscreen-loader attribute that the branded loader does not emit, leaving loader visibility handling incomplete.
 
-Run `node --test tests/product-details.test.mjs` for product-specific size/quantity
-validation, existing-cart merging, isolated checkout requests, five valid sample assets,
-and empty/single/multiple-image rendering with unique accessibility IDs. Its Node
-static-render harness ignores imported CSS; browser checks verify actual layout.
-The existing `npm run test:cart` suite remains unchanged. Current production-build,
-TypeScript, ESLint, and browser results are recorded in the refinements section below.
+## 8. Developer Guidelines
 
-## Shop All, Product Details, and Wishlist UI Refinements
+1. Read `README.md` and `AGENTS.md` before development; consult the relevant installed Next.js guide under `node_modules/next/dist/docs/` before writing code.
+2. Inspect relevant existing components before creating new ones.
+3. Follow approved Label Anaya designs and branding; treat reference mockups as design guidance.
+4. Maintain mobile-first responsive behavior.
+5. Reuse existing components and avoid duplication.
+6. Preserve working features.
+7. Do not invent API endpoints or backend functionality; keep credentials server-side and require server validation for transactions.
+8. Run relevant validation checks, including browser checks for interaction/layout changes.
+9. Do not commit or push without explicit permission.
 
-### Shop All and Wishlist
-
-- `/shop` retains a semantic `h1` using `sr-only`; its large visible heading and
-  heading margin are removed. The **Home > Shop All** breadcrumb and header navigation
-  remain. The breadcrumb-to-grid gap is 20px below 640px and 28px at wider widths.
-- Shop All top padding is 16px below 640px and 24px at wider widths. The rule targets
-  only the Shop All heading inside the shared shop layout, preserving category-page
-  spacing. Product cards, responsive columns, prices, placeholders, and hearts are
-  unchanged.
-- `/wishlist` retains its **Home > Wishlist** breadcrumb and a hidden semantic
-  **Your Wishlist** `h1`. The breadcrumb-to-message and message-to-grid gaps are each
-  16px below 640px and 20px at wider widths; top padding is 16px/24px respectively.
-- The saved-product message still derives from the existing wishlist store, including
-  singular/plural wording. Removal, localStorage persistence, and the existing empty
-  state and collection link remain intact.
-
-### Product Details gallery
-
-- The existing route is `/products/[slug]`. At 1024px and wider, thumbnails remain
-  on the left, the main image in the center, and product information on the right.
-  The outer columns use a 1.4:1 ratio with a 320px information minimum and a 24px gap.
-  Gallery and information start at the same height. Main top padding, breadcrumb
-  spacing, and purchase-form spacing are reduced.
-- The gallery measures its document-position top after layout, which includes the
-  actual shared header height, padding, and wrapped breadcrumb. Desktop image height
-  is the dynamic viewport height minus that measured top and a 24px bottom allowance.
-  CSS uses `100dvh` where supported, with a `100vh` fallback. ResizeObserver, window
-  resize, and visual-viewport resize keep the measurement current. Normal page
-  scrolling does not change the gallery's height.
-- The complete selected image is centered with `object-fit: contain`, preserving its
-  aspect ratio without cropping, stretching, automatic zoom, or image-container
-  scrolling. Loaded main images are capped at their decoded natural dimensions to
-  avoid enlarging small assets. Neutral letterboxing is allowed. The existing
-  click-to-enlarge modal remains available.
-- The desktop thumbnail column is 96px wide and bounded by the main image height.
-  Its 76px by 114px controls stay grouped at the top with 12px gaps. The rail scrolls
-  vertically when its content exceeds the available height; the main image never
-  scrolls independently. Only supplied views are rendered. Selection highlights,
-  reduced-motion-aware fades, arrow/Home/End navigation, and modal focus return remain.
-- Below 1024px, including the 768px tablet layout, the image and horizontal thumbnail
-  row precede readable product information in normal document flow. The mobile/tablet
-  image box keeps its portrait aspect ratio subject to the same viewport height limit.
-  This avoids a cramped three-column tablet layout and horizontal page overflow.
-- Product data, size availability, pricing, quantity validation, cart integration,
-  and isolated demo Buy Now behavior are unchanged.
-
-### Accessibility and SEO
-
-Shop All and Wishlist keep accessible level-one headings without consuming visible
-layout space. Breadcrumb labels/current-page semantics, thumbnail button names and
-pressed states, focus indicators, and the wishlist live status are preserved. Existing
-metadata exports and inherited titles/descriptions are unchanged; no SEO content or
-navigation labels were removed.
-
-### Files modified
-
-| File | Change |
-| --- | --- |
-| `app/shop/page.tsx` | Hidden Shop All heading and compact breadcrumb spacing. |
-| `app/shop/layout.tsx` | Class hook for Shop All-only padding. |
-| `app/globals.css` | Route-scoped Shop All top-padding rules. |
-| `app/wishlist/page.tsx` | Hidden heading and reduced page/breadcrumb spacing. |
-| `components/shop/breadcrumbs.tsx` | Optional spacing class; existing default preserved. |
-| `components/shop/wishlist-view.tsx` | Reduced live-message-to-grid spacing. |
-| `app/products/[slug]/page.tsx` | Reduced spacing and balanced desktop columns. |
-| `components/shop/product-image-gallery.tsx` | Measured gallery offset, bounded thumbnails, native-image size caps. |
-| `components/shop/product-image-gallery.css` | Component-prefixed viewport/responsive gallery rules (new). |
-| `components/shop/product-purchase.tsx` | Reduced form spacing only. |
-| `tests/product-details.test.mjs` | CSS import support in the existing static-render test harness. |
-| `README.md` | Current behavior, validation, file list, and limitations. |
-
-The only existing `docs/` page covers the cart; its integration contract did not change.
-
-### Validation and actual results
-
-- `node node_modules/typescript/bin/tsc --noEmit`: passed.
-- `npm.cmd run lint`: passed.
-- `npm.cmd run build`: passed; all 56 pages generated successfully.
-- `node --test tests/product-details.test.mjs`: 4/4 passed.
-- `npm.cmd run test:cart`: 8/8 passed.
-- `node --test tests/cart-flight.test.mjs tests/cart-badge.test.mjs`: 2/2 passed.
-- Production pages were exercised in installed headless Chrome through the Chrome
-  DevTools Protocol, without adding dependencies. All three routes passed at every
-  requested viewport below. Gaps are measured from element bounds; desktop image
-  bottoms stayed at least 24px above the viewport bottom, allowing for rounding.
-
-| Viewport | Shop breadcrumb/grid gap | Wishlist gaps (each) | Main image box height | Result |
-| --- | --- | --- | --- | --- |
-| 320 x 700 | 20px | 16px | 360px | Passed |
-| 375 x 812 | 20px | 16px | 429px | Passed |
-| 390 x 844 | 20px | 16px | 448px | Passed |
-| 768 x 1024 | 28px | 20px | 828px | Passed |
-| 1366 x 768 | 28px | 20px | 589px | Passed |
-| 1440 x 900 | 28px | 20px | 717px | Passed |
-| 1920 x 1080 | 28px | 20px | 867px | Passed |
-
-Browser checks confirmed hidden headings with an accessible Shop All heading, retained
-breadcrumbs, actual spacing, unchanged responsive card counts, dynamic wishlist
-2-to-1-to-empty updates and reload persistence, no horizontal page overflow, centered
-contain sizing, native-size caps, all five thumbnail selections, keyboard selection,
-modal opening/Escape/focus return, and desktop information alignment. Additional checks
-passed at 1366 x 550 for independent thumbnail scrolling and stable main-image height
-during page scrolling; wrapped breadcrumbs also triggered correct height recalculation.
-Synthetic tall, wide, and small assets passed containment/size checks. Failed-image
-fallback and subsequent thumbnail selection passed. Size/quantity, Add to Cart, and the
-Buy Now redirect/isolated selection passed at mobile and desktop widths without changing
-the bag during Buy Now. The category page retained its 48px top padding and 32px breadcrumb
-margin. No runtime exceptions or `console.error` calls occurred during these checks.
-
-The existing CSS loader interprets CSS Module output as plain CSS, so the gallery uses
-component-prefixed plain CSS, matching the existing cart components. A successful build
-alone did not detect the missing module class references; production browser checks
-identified it and verified the plain-CSS implementation. An intermediate rebuild also
-encountered a locked QA browser profile inside `.next`; moving temporary QA artifacts
-outside the build directory allowed the final build to pass. Local browser artifacts
-are kept under ignored `coverage/ui-refinements-qa/`.
-
-### Known limitations
-
-The catalog currently contains 600 x 750 sample SVGs and existing placeholders, with
-no real garment photographs. Container geometry, object-fit behavior, and synthetic
-aspect ratios were verified; checking complete real dresses, their image quality, and
-product-specific views remains pending real catalog assets. Physical-device browser
-chrome/rotation, Safari/Firefox, and screen-reader testing remain manual follow-ups.
-The `vh` fallback was inspected in CSS but not exercised in an older browser without
-`dvh` support. Catalog, authentication, and checkout remain existing demo integrations.
-
-## WhatsApp customer support
-
-The shared root layout mounts WhatsAppContact once. To enable it, add
-NEXT_PUBLIC_WHATSAPP_NUMBER to your untracked .env.local (and hosting environment),
-using the actual WhatsApp-enabled business number with country code and digits only:
-no +, spaces, hyphens, or leading international 00. Leave it unset until the real
-number is confirmed. Restart development after changing it; rebuild/redeploy production.
-It is a public contact number and will be visible in the generated link.
-
-Missing or invalid configuration hides the button entirely. Validation accepts 8?15
-international digits with a nonzero first digit; it cannot verify WhatsApp account
-registration or ownership. Confirm the real destination manually before launch.
-The link uses https://wa.me/ with encodeURIComponent for the requested enquiry text;
-the customer can edit it and nothing sends automatically. No API or credentials are used.
-
-The control is 48px on mobile and 52px on desktop, with safe-area-aware spacing, a
-native ?Chat with us? tooltip, accessible name, keyboard focus, reduced-motion support,
-and one local SVG icon. It hides while any native dialog or fullscreen loader is open.
-A small bottom spacer lets the final page actions scroll above the fixed button.
-Browser checks should confirm visual placement/checkout clearance on target devices
-and open the configured business chat without sending a message.
-
-### Floating social button visibility
-
-The missing WhatsApp control was caused by absent configuration:
-`getWhatsAppUrl` returned `null` when `NEXT_PUBLIC_WHATSAPP_NUMBER` was unset, and
-the existing `{href && ...}` guard omitted the WhatsApp anchor from the DOM.
-Instagram does not have that configuration guard. No screen-width condition,
-offscreen translation, ancestor clipping or stacking error was found.
-
-The owner's approved support number is now configured in the ignored `.env.local`
-as international digits, without the display-only leading `+`. The existing number
-validator, WhatsApp message, URL construction and Instagram profile are unchanged.
-
-Both controls retain one viewport-level fixed container mounted by the root layout,
-with Instagram above WhatsApp, a 12px gap, 16px mobile/24px larger-screen offsets,
-safe-area support and z-index 30. Their 48px/52px sizes, colors, hover shadows,
-mascots, icon fades and speech bubbles are unchanged. Native dialogs/cart drawers
-and full-screen loaders continue to hide both controls and pause the animation.
-No positioning, animation, navbar, gallery, cart or checkout source change was needed.
-
-`NEXT_PUBLIC_` values are embedded at build time. Keep the approved number configured
-in every development/hosting environment and restart development or rebuild/redeploy
-after changing configuration. Changing only the environment of an already-built
-production server does not update its client bundle. `.env.local` is intentionally
-untracked; deployment must supply the same approved value in its build environment.
-
-Validation: TypeScript, ESLint and the production build passed (56 generated pages).
-Production Chrome used actual browser zoom of 90%, 100%, 125% and 150% in an isolated
-profile. Both the homepage and product page passed at every zoom and each requested
-viewport: 1024 × 768, 1280 × 720, 1366 × 768, 1440 × 900, 1536 × 864, 1920 × 1080,
-768 × 1024, 820 × 1180, 1024 × 1366, 320 × 568, 375 × 667, 390 × 844 and 430 × 932
-(104 page/viewport/zoom combinations). Both buttons stayed within the visible viewport
-and fixed while scrolling, in the correct order, with working hit targets and the
-unchanged destinations/message. Navigation to external social services was prevented
-only in the QA browser; no messages were sent.
-
-Additional checks passed for touch emulation, Shop All/category/wishlist/cart/login/
-checkout pages, native cart/gallery dialogs, a temporary full-screen loader, reduced
-motion, actual 15-second mascot scheduling and 3-second animations, speech bubbles,
-hover shadows/scaling and focus pause/resume. Add to Cart still persists immediately,
-uses the 2000ms bird flight and restores both controls after the drawer closes.
-No browser exceptions or console errors occurred. Screenshots and diagnostic scripts
-are under ignored `coverage/social-visibility-qa/`.
-
-At 320px with 150% desktop browser zoom (about 213 CSS pixels), the existing header
-creates 21px horizontal page overflow; both social controls remain fully visible.
-Hiding the social container in QA left that overflow unchanged; temporarily hiding
-the header removed it. The navbar was preserved as requested. Physical devices,
-notched safe areas, Safari/Firefox and the live WhatsApp account remain manual checks.
-
-## Responsive Layout, Sticky Navigation, Product Gallery and Cart Animation
-
-The existing shared header, gallery, product grid, wishlist and delivery animation
-are reused. Changes are local and uncommitted on `Durga_staging`; no dependencies,
-catalog data, cart mutation/persistence rules, authentication or checkout flows changed.
-
-### Navigation and announcements
-
-`.site-header` uses CSS `position: sticky; top: 0` with its existing background,
-border, shadow and responsive heights. Its z-index of 40 places it above cards and
-floating social controls. Dropdowns stay in that stacking context; native search,
-navigation and cart dialogs use the browser's top layer. Header ancestors do not
-introduce a scrolling container during ordinary browsing. No scroll listener controls
-the header, and there is no duplicated header or placeholder gap.
-
-There is currently no announcement bar. An announcement placed as a sibling before
-the shared header scrolls away normally; only the navigation sticks at viewport top.
-This arrangement was verified using a temporary 48px announcement in the QA browser.
-The shared `--site-header-height` token also supplies root scroll padding, leaving
-anchor destinations below the navigation. Mobile menus and desktop dropdowns scroll
-internally when their contents exceed the available viewport height.
-
-### Gallery dimensions and image fitting
-
-At the default 16px root font size, desktop thumbnails increase from **64 × 96px to
-76 × 114px**, an **18.75% width increase**, retaining their 2:3 aspect ratio. All
-thumbnails share `clamp(4rem, 8vw + 2rem, 4.75rem)` width and 12px gaps. At 1024px and
-wider, the vertical rail is 96px wide, including padding and scrollbar clearance,
-and is bounded by the main image height. Only the rail scrolls when necessary.
-Below 1024px the row remains horizontal: thumbnails scale from 64px on small phones
-to 76px on tablets, scrolling inside the rail instead of widening the page.
-
-The main gallery retains `object-fit: contain`, centered positioning, natural-image
-size caps and its measured document-top offset. Its height uses `100dvh` with a
-`100vh` fallback, minus the actual gallery top and a 1.5rem bottom allowance. It has
-no internal image scrolling, cropping or stretching. The desktop information column
-keeps its existing flexible ratio and 20rem minimum. Supplied image ordering, selected
-borders, keyboard selection, failed-image fallback and the enlarge dialog remain.
-
-### Burgundy bird delivery
-
-The existing SVG silhouette and wing shapes use the bird-specific
-`--cart-bird-color: #800020` token, with burgundy shading and feather strokes.
-The outfit clone retains its original colors and becomes the existing small parcel
-under the bird. Olive website accents and the bag icon retain their existing colors.
-
-`CART_FLIGHT_DURATION = 2000` controls one immediate Web Animations API movement.
-Pickup and wing movement happen concurrently; no entrance or pickup stage delays
-the flight. The carrier follows a sampled quadratic Bézier curve with smooth
-acceleration/deceleration and continuous scaling, reaching the bag at **2000ms**.
-Browser completion callbacks can arrive a rendering frame after the timeline ends.
-The existing one-second pause before automatically opening the bag starts after
-delivery; it is separate from the two-second flight.
-
-Every action measures the actual DOM rectangles again. The launch point is the
-visible part of the selected image below the sticky header, or the visible purchase
-button when the image is offscreen. The destination is the center of the visible
-header bag SVG. A fixed, non-interactive overlay keeps these viewport coordinates
-accurate on scrolled pages without scrolling the customer to the header. If scrolling
-or resizing moves the bag during flight, a continuous correction uses the remaining
-original animation time; it does not restart or extend the 2000ms clock. An unchanged
-sticky bag requires no correction animation.
-
-The purchase form updates cart state/localStorage immediately and shows its existing
-accessible `role="status"` confirmation. The existing presentation-only badge hold
-releases at delivery. Animation callbacks never add products. A new click cancels the
-previous visual flight while preserving each real addition. Route changes, manual
-bag opening, other dialogs, hidden documents and unmounting clean up animations,
-observers, listeners and timers. The overlay is removed at delivery and never captures
-pointer events. Reduced motion skips flight and immediately releases the badge and
-opens the existing bag. Changing that preference during flight also stops motion.
-Unavailable source images, targets or browser animation support use the same fallback.
-Product cards currently have no Add to Cart control, so none was added to the grids.
-
-### Responsive sizing strategy
-
-Existing page maximum widths, mobile-first grid column counts, typography and brand
-styling remain. Hero and category cards now use minimum heights so wrapping content
-can grow. Hero headings/buttons and category labels can wrap. Product grid gaps are
-fluid, grid children can shrink within their tracks, cart summary lines can wrap,
-and empty-wishlist/cart-loading spacing is bounded by viewport height. The product
-heading uses a rem-based fluid clamp. Text containers have no new fixed heights.
-
-| CSS mechanism | Purpose |
-| --- | --- |
-| `%` and flexible `fr`/`minmax(0, …)` tracks | Parent-relative widths and balanced product/gallery/information columns. |
-| `vw` inside bounded `clamp()` | Thumbnail widths, grid gaps and existing responsive header/hero sizing. |
-| `vh`, then `dvh` | Viewport-dependent menus, dropdowns, gallery and empty/loading spacing; fallback for older browsers. |
-| `rem`, `min()`, `max()` and `clamp()` | Font-relative bounds, safe spacing and fluid typography without unlimited scaling. |
-| `aspect-ratio` and `object-fit` | Consistent cards and undistorted gallery images. |
-| `px` | Existing touch targets, icons, borders, thumbnail gaps and measured DOM coordinates. |
-
-Phones keep the hamburger, logo and four action icons, two product columns and a
-horizontal gallery rail. Tablets retain horizontal thumbnails and readable information
-below the image. From 1024px, laptops/desktops use the established three-part product
-layout and desktop navigation. Wide monitors retain existing maximum content widths.
-
-### Files modified
-
-- `app/globals.css`: sticky header/token, anchor clearance and shared responsive styles.
-- `components/home/header.tsx`: removes the conflicting relative-position utility.
-- `components/shop/product-image-gallery.css` and `.tsx`: fluid wider thumbnails and bounded rail.
-- `app/products/[slug]/page.tsx`: fluid product-heading class.
-- `components/shop/product-grid.tsx` and `wishlist-view.tsx`: shared responsive sizing hooks.
-- `components/cart/use-cart-flight.ts`: immediate two-second curved flight and lifecycle cleanup.
-- `lib/cart/dove.ts`: recolored existing bird artwork.
-- `components/shop/product-purchase.tsx`: updated visual-hook invocation only.
-- `tests/cart-flight.test.mjs`: timing, geometry, retargeting, cancellation and reduced-motion regression checks.
-- `README.md` and `docs/pages/cart.md`: behavior, validation and limitations.
-
-### Testing performed and results
-
-- `npm.cmd run lint`: passed.
-- `node node_modules/typescript/bin/tsc --noEmit`: passed.
-- `npm.cmd run build`: passed; all 56 pages generated.
-- `node --experimental-strip-types --test tests/*.test.mjs`: all 14 tests passed.
-  Node emits its existing module-type warning when stripping the domain TypeScript;
-  this does not fail the tests or require a package-module change.
-- Production headless Chrome, controlled through its DevTools Protocol without new
-  dependencies: all nine required viewports passed the checks below.
-
-| Viewports tested | Result |
-| --- | --- |
-| 320 × 700, 375 × 812, 390 × 844, 430 × 932 | Passed |
-| 768 × 1024, 820 × 1180 | Passed |
-| 1366 × 768, 1440 × 900, 1920 × 1080 | Passed |
-
-At every viewport, homepage, Shop All, Kurtis, product details, populated wishlist,
-cart, checkout and login had no horizontal page overflow and retained one sticky
-header during downward/upward scrolling. Desktop dropdown/mobile navigation, search
-results, all five thumbnail selections, arrow/Home keys, enlarge/Escape/focus return,
-contain fitting and rail alignment passed. Each Add to Cart persisted immediately,
-launched from the expected image/button without a page jump, used the selected image
-and burgundy bird, and reached the actual bag center with less than 0.01px measured
-error. The flight timeline was exactly 2000ms; observed completion callbacks arrived
-after 2006–2040ms including frame scheduling. Reduced motion, a temporary announcement
-above the header, and independent rail scrolling at 1366 × 550 also passed.
-
-Additional production Chrome checks passed for a bag destination moving 40px during
-flight (correction and flight ended at the same timeline time), two rapid additions
-with one active visual flight, manual bag opening without later automatic reopening,
-and route-change cleanup. Cart quantity changes, reload persistence, removal
-cancel/confirmation, wishlist removal/persistence and mobile/desktop Buy Now → demo
-sign-in → checkout preserved their existing behavior. Checks at intermediate 640px
-and 1024px widths, anchor clearance, non-overlapping header controls and doubled root
-font sizing passed. No page exceptions or console errors occurred in these scenarios.
-
-Temporary QA scripts, results and screenshots are under ignored
-`coverage/responsive-cart-qa/`; they are not application assets.
-
-### Known limitations and manual verification
-
-The catalog still uses labelled sample SVG views, rather than real garment photographs.
-Contain geometry is verified, but neckline-to-hem content and photograph quality need
-real catalog assets. Physical phones/tablets, Safari/Firefox, browser chrome/rotation,
-screen readers and a browser without `dvh` support remain manual checks. Browser
-emulation and doubled root-font checks do not substitute for physical-device text
-zoom and accessibility testing. Checkout/authentication retain the existing demo and
-coming-soon behavior. No live announcement or product-card Add to Cart control exists
-to test beyond the temporary announcement scenario and existing purchase form.
+**README maintenance:** This is living documentation. When a feature is developed, modified, or removed, update its existing description and status, replace outdated text, and remove inaccurate information. Avoid duplicate explanations; add sections only when necessary. Never append chronological change reports—Git history records changes.
