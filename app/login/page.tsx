@@ -1,3 +1,2 @@
-import { Header } from "@/components/home/header";
 import { DemoCheckout } from "@/components/shop/demo-checkout";
-export default function Page() { return <><a className="skip-link" href="#main-content">Skip to content</a><Header currentPage="product" /><main id="main-content" className="mx-auto max-w-7xl px-4 py-8 sm:px-6"><DemoCheckout login /></main></>; }
+export default function Page() { return <><main id="main-content" className="mx-auto max-w-7xl px-4 py-8 sm:px-6"><DemoCheckout login /></main></>; }

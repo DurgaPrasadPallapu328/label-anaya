@@ -400,3 +400,36 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow: hidden; }
 @media (min-width: 640px) {
   .shop-layout:has(> .shop-all-heading) { padding-top: 24px; }
 }
+
+/* Category navigation shares the backend records with search and the mobile menu. */
+.site-header .desktop-navigation { display: none; position: static; transform: none; }
+.site-header .mobile-navigation-trigger { display: block; }
+.site-header .brand { position: static; left: auto; transform: none; min-width: 0; flex: 1; }
+.site-header .header-actions { gap: clamp(0rem, 1vw, 1rem); flex-shrink: 0; }
+.desktop-navigation .nav-link { white-space: nowrap; padding: .65rem .25rem; border-bottom: .15rem solid transparent; }
+.desktop-navigation .nav-link:hover { color: #454f20; }
+.desktop-navigation .nav-link[aria-current="page"] { border-bottom-color: currentColor; }
+.mobile-menu .drawer-link[aria-current="page"] { color: #454f20; text-decoration: underline; text-underline-offset: .3em; }
+@media (min-width: 90rem) {
+  .site-header .header-inner { width: 96%; gap: 2%; }
+  .site-header .mobile-navigation-trigger { display: none; }
+  .site-header .brand { flex: 0 1 14%; }
+  .site-header .desktop-navigation {
+    display: flex; flex: 1; justify-content: center;
+    gap: clamp(.5rem, 1.2vw, 1.5rem); font-size: clamp(1rem, 1.15vw, 1.5rem);
+  }
+}
+
+/* Shared outer listing width; card gaps and column breakpoints stay unchanged. */
+.product-listing-container {
+  width: 100%;
+  max-width: 120rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+@media (min-width: 40rem) {
+  .product-listing-container { padding-inline: 1.5rem; }
+}
+@media (min-width: 64rem) {
+  .product-listing-container { width: 94%; padding-inline: 0; }
+}

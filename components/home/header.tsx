@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
 import { MobileMenu } from "./mobile-menu";
 import { SearchDialog } from "./search-dialog";
-import { ShopDropdown } from "./shop-dropdown";
+import { CategoryNavigation } from "./shop-dropdown";
 import { CartBagLink } from "@/components/cart/cart-bag-link";
 import { getCategories } from "@/lib/category-api";
 import type { Category } from "@/lib/categories";
@@ -17,14 +17,7 @@ type HeaderProps = {
 
 export function Header({ currentPage = "home" }: HeaderProps) {
   return (
-    <Suspense
-      fallback={
-        <HeaderContent
-          currentPage={currentPage}
-          categories={[]}
-        />
-      }
-    >
+    <Suspense fallback={null}>
       <HeaderWithCategories currentPage={currentPage} />
     </Suspense>
   );
@@ -66,20 +59,7 @@ function HeaderContent({
 
         <NavbarBrand />
 
-        <nav
-          className="desktop-navigation hidden items-center lg:flex"
-          aria-label="Main navigation"
-        >
-          <Link
-            href="/"
-            aria-current={currentPage === "home" ? "page" : undefined}
-            className={currentPage === "home" ? "home-link" : "nav-link"}
-          >
-            Home
-          </Link>
-
-          <ShopDropdown categories={categories} />
-        </nav>
+        <CategoryNavigation categories={categories} />
 
         <div className="header-actions ml-auto flex items-center">
           <SearchDialog categories={categories} />

@@ -1,16 +1,20 @@
-import { ShopByCategory } from "@/components/home/category-section";
-import { Header } from "@/components/home/header";
 import { HeroSection } from "@/components/home/hero-section";
 import { TrustBenefits } from "@/components/home/trust-benefits";
 
-export default function Home() {
+import { ProductGrid } from "@/components/shop/product-grid";
+import { getProducts } from "@/lib/products";
+
+export default async function Home() {
   return (
     <>
-      <a className="skip-link" href="#main-content">Skip to content</a>
-      <Header />
+
+
       <main id="main-content">
         <HeroSection />
-        <ShopByCategory />
+        <div className="product-listing-container py-6">
+          <ProductGrid products={await getProducts()} />
+        </div>
+
         <TrustBenefits />
       </main>
     </>

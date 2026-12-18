@@ -170,3 +170,12 @@
   .anaya-loading-character { animation: none; max-width: none; opacity: 1; }
   .anaya-loading-messages > span::after { display: none; animation: none; }
 }
+
+/* Navigation keeps the mounted page visible beneath the existing branded animation. */
+.anaya-navigation-overlay .anaya-loading-screen {
+  top: var(--site-header-height);
+  z-index: 39;
+  background: rgb(255 250 245 / 18%);
+  backdrop-filter: blur(.125rem);
+  pointer-events: auto;
+}

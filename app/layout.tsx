@@ -1,3 +1,5 @@
+import { Header } from "@/components/home/header";
+import { BrandLoader } from "@/components/ui/brand-loader";
 import { CartDrawer } from "@/components/cart/cart-drawer";
 import { WhatsAppContact } from "@/components/ui/whatsapp-contact";
 import { InitialBrandLoader } from "@/components/ui/initial-brand-loader";
@@ -15,7 +17,16 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
-      <body className="min-h-full"><InitialBrandLoader /><Suspense fallback={null}><NavigationBrandLoader /></Suspense>{children}<CartDrawer /><WhatsAppContact /></body>
+      <body className="min-h-full">
+        <InitialBrandLoader />
+        <NavigationBrandLoader>
+          <a className="skip-link" href="#main-content">Skip to content</a>
+          <Header />
+          <Suspense fallback={<BrandLoader />}>{children}</Suspense>
+          <CartDrawer />
+          <WhatsAppContact />
+        </NavigationBrandLoader>
+      </body>
     </html>
   );
 }

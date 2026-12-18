@@ -18,7 +18,7 @@ export function BrandLoader({ startup = false }: { startup?: boolean }) {
         <i className="anaya-loading-spark anaya-loading-spark-three" aria-hidden="true" />
         <i className="anaya-loading-spark anaya-loading-spark-four" aria-hidden="true" />
         <div className="anaya-loading-emblem" aria-hidden="true">
-          <Image src="/images/anaya-loader-reference.jpg" alt="" fill
+          <Image src="/images/anaya-loader-reference.jpg" alt="" fill loading="eager"
             sizes="(max-width: 640px) 68vw, 431px" className="anaya-loading-reference-text" />
           <Image src="/images/anaya-golden-monogram.png" alt="" width={1221} height={1288}
             sizes="(max-width: 640px) 26vw, 165px" className="anaya-loading-monogram" />

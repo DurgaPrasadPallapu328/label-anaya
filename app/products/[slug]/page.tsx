@@ -1,7 +1,8 @@
-import { Suspense } from "react";
+// Keep the current page revealed while this route resolves its uncached data.
+export const instant = false;
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Header } from "@/components/home/header";
+
 import { ProductImageGallery } from "@/components/shop/product-image-gallery";
 import { ProductPurchase } from "@/components/shop/product-purchase";
 import { products } from "@/lib/products";
@@ -9,13 +10,13 @@ import { getCategories } from "@/lib/category-api";
 import { ProductInformationAccordion } from "@/components/shop/product-information";
 import { RelatedProducts } from "@/components/shop/related-products";
 import { ProductPrice } from "@/components/shop/product-price";
-import { BrandLoader } from "@/components/ui/brand-loader";
+
 
 type Props = { params: Promise<{ slug: string }> };
 export function generateStaticParams() { return products.map((product) => ({ slug: product.slug })); }
 
-export default function ProductPage({ params }: Props) {
-  return <><a className="skip-link" href="#main-content">Skip to content</a><Header currentPage="product" /><main id="main-content" className="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 sm:py-6"><Suspense fallback={<BrandLoader />}><ProductDetails params={params} /></Suspense></main></>;
+export default async function ProductPage({ params }: Props) {
+  return <><main id="main-content" className="product-listing-container py-4 sm:py-6">{await ProductDetails({ params })}</main></>;
 }
 
 async function ProductDetails({ params }: Props) {

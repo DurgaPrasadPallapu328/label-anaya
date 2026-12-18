@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import type { Category } from "@/lib/categories";
@@ -9,12 +10,12 @@ import { useCart } from "@/lib/cart/store";
 import { openCartDrawer } from "@/lib/cart/drawer";
 
 export function MobileMenu({
-  currentPage = "home",
   categories,
 }: {
   currentPage?: "home" | "cart" | "product" | "wishlist";
   categories: readonly Category[];
 }) {
+  const pathname = usePathname();
   const { items } = useCart();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -22,14 +23,14 @@ export function MobileMenu({
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 1024px)");
+    const desktop = window.matchMedia("(min-width: 90rem)");
     const closeOnDesktop = () => { if (desktop.matches) dialog.current?.close(); };
     desktop.addEventListener("change", closeOnDesktop);
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
 
   return (
-    <div className="lg:hidden">
+    <div className="mobile-navigation-trigger">
       <button ref={trigger} type="button" className="icon-button menu-trigger" aria-label="Open navigation" aria-expanded={open} aria-controls="mobile-navigation" onClick={() => { dialog.current?.showModal(); setOpen(true); }}>
         <Icon name="menu" />
       </button>
@@ -48,12 +49,11 @@ export function MobileMenu({
             <button type="button" className="icon-button" aria-label="Close navigation" onClick={() => dialog.current?.close()}><Icon name="close" /></button>
           </div>
           <nav aria-label="Mobile navigation" className="mt-5 flex flex-col" onClick={(event) => { if ((event.target as HTMLElement).closest("a")) dialog.current?.close(); }}>
-            <Link href="/" aria-current={currentPage === "home" ? "page" : undefined} className="drawer-link">Home</Link>
-            <Link href="/shop" className="drawer-link">Shop All</Link>
+            <Link href="/" aria-current={pathname === "/" ? "page" : undefined} className="drawer-link">Home</Link>
             <div className="my-3 border-t border-olive/20" />
-            {categories.map((category) => <Link key={category.id} href={`/shop/${category.slug}`} className="drawer-link">{category.name}</Link>)}
+            {categories.map((category) => <Link key={category.id} href={`/shop/${category.slug}`} aria-current={pathname === `/shop/${category.slug}` ? "page" : undefined} className="drawer-link">{category.name}</Link>)}
             <div className="my-3 border-t border-olive/20" />
-            <Link href="/wishlist" aria-current={currentPage === "wishlist" ? "page" : undefined} className="drawer-link">Wishlist</Link>
+            <Link href="/wishlist" aria-current={pathname === "/wishlist" ? "page" : undefined} className="drawer-link">Wishlist</Link>
             <Link href="/login" className="drawer-link">Your account</Link>
             <button type="button" aria-haspopup="dialog" className="drawer-link text-left" onClick={() => { openBagAfterClose.current = true; dialog.current?.close(); }}>Shopping bag ({getCartItemCount(items)})</button>
           </nav>

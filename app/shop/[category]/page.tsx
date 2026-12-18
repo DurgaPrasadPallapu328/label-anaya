@@ -1,24 +1,17 @@
-import { Suspense } from "react";
+// Keep the current page revealed while this route resolves its uncached data.
+export const instant = false;
 import { notFound } from "next/navigation";
 import { getCategories } from "@/lib/category-api";
 import { getProducts } from "@/lib/products";
 import { Breadcrumbs } from "@/components/shop/breadcrumbs";
 import { ProductGrid } from "@/components/shop/product-grid";
-import { BrandLoader } from "@/components/ui/brand-loader";
+
 
 type CategoryPageProps = {
   params: Promise<{ category: string }>;
 };
 
-export default function CategoryPage({ params }: CategoryPageProps) {
-  return (
-    <Suspense fallback={<BrandLoader />}>
-      <CategoryContent params={params} />
-    </Suspense>
-  );
-}
-
-async function CategoryContent({ params }: CategoryPageProps) {
+export default async function CategoryPage({ params }: CategoryPageProps) {
   const { category: slug } = await params;
 
   const categories = await getCategories();
