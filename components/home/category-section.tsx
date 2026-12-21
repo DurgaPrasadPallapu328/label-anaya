@@ -3,8 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Category } from "@/lib/categories";
-import { unstable_rethrow } from "next/navigation";
-import { getCategories } from "@/lib/category-api";
+import { getCategories } from "@/api/categories";
 
 export function CategoryCard({ category }: { category: Category }) {
   return (
@@ -31,21 +30,12 @@ export function CategoryCard({ category }: { category: Category }) {
 }
 
 async function CategoryGrid() {
-  let categories: readonly Category[];
-
-  try {
-    categories = await getCategories();
-  } catch (error) {
-  unstable_rethrow(error);
-  console.error("Unable to load categories:", error);
-
-    return (
-      <p className="py-6 text-center">
-        Categories are temporarily unavailable.
-      </p>
-    );
+  const result = await getCategories();
+  if (!result.success) {
+    return <p role="alert" className="py-6 text-center">{result.message}</p>;
   }
 
+  const categories = result.data;
   if (categories.length === 0) {
     return (
       <p className="py-6 text-center">

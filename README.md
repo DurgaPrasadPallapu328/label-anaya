@@ -17,7 +17,7 @@ The storefront retrieves categories from the shared backend through `GET /api/ca
 - **Framework:** Next.js **16.4.5** App Router, React/React DOM **19.3.0**, and TypeScript **5** with strict checking.
 - **Styling:** Tailwind CSS **4** through `@tailwindcss/turbopack`, plus component CSS and system serif fonts. No third-party UI library is installed; dialogs, SVG icons, and animations are custom.
 - **State:** React state and custom `useSyncExternalStore` stores; browser `localStorage` and `sessionStorage`. No Redux, Zustand, or Context provider is used.
-- **API fetching:** Native server-side `fetch` in `lib/category-api.ts`; no API-client SDK is needed. Server Components fetch category data and pass it to interactive navigation/search components.
+- **API fetching:** Native server-side `fetch` in `api/categories.ts`; no API-client SDK is needed. Server Components fetch category data and pass it to interactive navigation/search components.
 - **Remote images:** `next/image` supports Cloudinary category images through the HTTPS host and upload-path allowlist in `next.config.ts`.
 - **Tooling:** ESLint **9** with Next.js rules and Node's built-in test runner. No authentication, database, payment, or API-client SDK is installed.
 
@@ -38,8 +38,10 @@ components/
   shop/                 # Product cards/gallery/purchase, wishlist, demo checkout
   cart/                 # Cart page/drawer, removal dialog, cart animation hook
   ui/                   # Icons, branded loaders, floating social controls
-lib/                    # Category API/types, sample products, purchase/wishlist/support utilities
-  category-api.ts       # Server-side category fetching through the shared backend
+api/                    # Server-side requests to the separate backend
+  endpoints.ts          # Backend URLs
+  categories.ts         # Category requests and navigation fallback
+lib/                    # Category types, sample products, purchase/wishlist/support utilities
   categories.ts         # Category interface only; no hardcoded category array
   products.ts           # Local sample products and filtering
   cart/                 # Cart domain, store, storage, badge, checkout contract
@@ -47,7 +49,6 @@ public/images/          # Brand/hero/category assets and sample product SVGs
 reference/              # Design handoff DOCX and homepage/cart reference images
 docs/pages/cart.md      # Detailed cart data and backend integration guidance
 tests/                  # Cart, badge, animation, and product details tests
-proxy.ts                # Async slug validation: backend categories, local products; 404/503 handling
 ```
 
 Hooks live alongside their stores/components, including `useCart`, `useWishlist`, and `useCartFlight`; there are no separate `hooks/`, `contexts/`, or `utils/` directories.
@@ -67,7 +68,7 @@ Hooks live alongside their stores/components, including `useCart`, `useWishlist`
 | `/login` | Credential-free temporary demo session | Demo |
 | `/checkout` | Isolated Buy Now selection, total, and inline demo completion | Demo |
 
-Category routes and names come from the backend, without a fixed category list or category `generateStaticParams`. The local sample products use `kurtis`, `co-ord-sets`, `dresses`, `ethnic-wear`, and `western-wear`; backend slugs must match these values to populate their sample grids. A backend category without matching sample products shows the existing empty-collection state. Invalid product/category slugs are rejected by the proxy and page lookup; category service failures are handled as described below.
+Category routes and names come from the backend, without a fixed category list or category `generateStaticParams`. The local sample products use `kurtis`, `co-ord-sets`, `dresses`, `ethnic-wear`, and `western-wear`; backend slugs must match these values to populate their sample grids. A backend category without matching sample products shows the existing empty-collection state. Invalid product/category slugs are rejected by page lookup; category service failures are handled as described below.
 
 **Homepage, navigation & search — working.** A single persistent root-layout header contains the animated gold brand mark, direct desktop category links, mobile menu, search, wishlist, bag, and account controls. Edit the typed `heroSlides` array in `components/home/hero-section.tsx` for responsive artwork, alt text, copy and CTA links. All three banners display only a small product name near the bottom center, without text panels, descriptions, or CTA buttons. Banner images retain /shop navigation and use contain-fit sizing. Edit productName in heroSlides for each banner; all currently use Sage A-line Kurta Set because they reuse the same artwork. Slides 2 and 3 temporarily reuse Collection 01 artwork. The borderless carousel fills the page width, using a portrait mobile frame and landscape tablet/desktop frames, cover-fit responsive artwork, and enlarged unframed arrows flanking the pagination dots in one bottom-center row. Pagination dots are enlarged and centered and retain their active indicator without hover effects. Carousel layout uses no pixel units. The carousel advances every three seconds with swipe, arrows, indicators and pause/play. Mouse movement and hover never interrupt autoplay. Keyboard focus and hidden tabs suspend rotation. Reduced motion starts paused without sliding. Below it, the homepage uses the same `getProducts()` and `ProductGrid` as `/shop`, in catalog order. Category names and links in desktop navigation and the mobile menu use the same backend data source. The separate homepage category section is removed. Selecting a category opens /shop/[category], where getProducts(category.slug) filters the existing sample catalog. The /shop route remains available for all products and carousel links. Navigation switches to the hamburger menu below 90rem to avoid crowding. Search opens a dialog with an input and immediate suggestions, keyboard navigation, product prices, and empty results. It filters the fetched categories and local sample products in the browser, without a search API request. Existing card/menu layouts, responsive styles, and navigation interactions are retained. The mobile layout also shows brand benefit statements; no announcement bar is implemented.
 
@@ -90,7 +91,7 @@ Category routes and names come from the backend, without a fixed category list o
 | Data | Current source and persistence |
 | --- | --- |
 | Products | Static sample array in `lib/products.ts`; `getProducts()` only filters local data. No product API or database persistence. |
-| Categories | Shared backend through `lib/category-api.ts`; `lib/categories.ts` defines only the `Category` interface. No browser persistence or hardcoded fallback array. |
+| Categories | Shared backend through `api/categories.ts`; `lib/categories.ts` defines only the `Category` interface. No browser persistence or hardcoded fallback array. |
 | Cart | Custom external store and validated, versioned `localStorage`: `label-anaya:cart:development:v1` in development; `label-anaya:cart:v1` otherwise. |
 | Wishlist | Custom external store; catalog product IDs in `localStorage` under `label-anaya:wishlist:v1`. |
 | User authentication | Demo marker in `sessionStorage` under `label-anaya:session:demo`; no authenticated user, cookies, or server session. |
@@ -99,17 +100,15 @@ Category routes and names come from the backend, without a fixed category list o
 
 Cart and wishlist survive reloads and synchronize same-origin tabs through storage events. Blocked storage leaves them usable in memory; cart UI shows a persistence notice. Demo session/selection data is scoped to the browser tab/session. There is no account or cross-device synchronization.
 
-**Category data flow:** Server Components and `proxy.ts` call `getCategories()`, which reads server-side `BACKEND_API_URL` and fetches `${baseUrl}/categories` with GET. With the local configuration below, this resolves to `http://localhost:5000/api/categories`. The expected JSON response is `{ data: Category[] }`; each category has string fields `id`, `name`, `slug`, and `image`. The helper returns `result.data` without runtime schema validation. The server-rendered header passes the records as props to the desktop category links, mobile menu, and search dialog; category/product pages also fetch through the helper.
+**Category data flow:** Server Components call `getCategories()`, which uses the URL built in api/endpoints.ts from server-side `BACKEND_API_URL` and fetches `${baseUrl}/categories` with GET. With the local configuration below, this resolves to `http://localhost:5000/api/categories`. The expected JSON response is `{ data: Category[] }`; each category has string fields `id`, `name`, `slug`, and `image`. The helper also accepts `{ success: true, data: Category[] }`. The server-rendered header passes the records as props to the desktop category links, mobile menu, and search dialog; category/product pages also fetch through the helper.
 
-**Caching:** Category fetching explicitly uses `cache: "no-store"` to bypass persistent fetch caching. No category revalidation interval or cache tags are configured, despite global Cache Components support. Identical GETs can be memoized within a server render; proxy validation runs separately. Development HMR can reuse fetch responses until navigation or a full reload.
+**Caching:** Category fetching explicitly uses `cache: "no-store"` to bypass persistent fetch caching. No category revalidation interval or cache tags are configured, despite global Cache Components support. Identical GETs can be memoized within a server render. Development HMR can reuse fetch responses until navigation or a full reload.
 
 **Loading and errors:**
 
-- The helper throws when `BACKEND_API_URL` is missing or the response is non-successful; network and JSON parsing failures also propagate. It adds no retries, explicit timeout, or fallback dataset.
-- Homepage cards render a Suspense loading message, an empty message for no categories, or a temporary-unavailability message on failure; failures are logged.
-- The header fetches categories once when the shared root layout mounts; its initial Suspense fallback is empty, without rendering a temporary category-free header. It persists across client route changes and logs fetch failures.
-- `proxy.ts` validates `/shop/:category` against backend categories and `/products/:slug` against local products. Unknown slugs rewrite to `/404` with HTTP 404; category-fetch failures are logged and return HTTP 503, “Service temporarily unavailable.”
-- Category pages and product details await data under the shared layout Suspense boundary and do not catch category-fetch errors. Those errors propagate to Next.js error handling; product details therefore depend on category service availability even though products are local.
+- The backend must send public, shopper-safe text in `message` for failed HTTP responses or `{ success: false, message }`. Never include stack traces or secrets. The storefront uses a fallback when no usable message is available.
+- The homepage grid and shop page show the error in place of categories. The header keeps working without category links. Product details remain visible alongside the message.
+- Pages call `notFound()` for unknown slugs. Category request failures render inline without forcing an HTTP 503.
 
 Category reads are the implemented backend connection; there are no storefront API route handlers or Server Actions for products or shopping transactions. `CheckoutGateway.createSession` is an interface only; `buildCheckoutRequest` prepares product/variant IDs and quantities. Future integration must authenticate users and validate catalog IDs, stock, prices, shipping, and totals on the server before payment/order creation. Browser snapshots and the demo marker must never authorize transactions. The design handoff's Supabase/Razorpay suggestions are planning references; neither is installed or connected. See [cart integration guidance](docs/pages/cart.md) for the existing data boundaries.
 

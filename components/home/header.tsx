@@ -7,9 +7,8 @@ import { MobileMenu } from "./mobile-menu";
 import { SearchDialog } from "./search-dialog";
 import { CategoryNavigation } from "./shop-dropdown";
 import { CartBagLink } from "@/components/cart/cart-bag-link";
-import { getCategories } from "@/lib/category-api";
+import { getCategories } from "@/api/categories";
 import type { Category } from "@/lib/categories";
-import { unstable_rethrow } from "next/navigation";
 
 type HeaderProps = {
   currentPage?: "home" | "cart" | "product" | "wishlist";
@@ -26,19 +25,12 @@ export function Header({ currentPage = "home" }: HeaderProps) {
 async function HeaderWithCategories({
   currentPage = "home",
 }: HeaderProps) {
-  let categories: Category[] = [];
-
-  try {
-    categories = await getCategories();
-  } catch (error) {
-    unstable_rethrow(error);
-    console.error("Unable to load navigation categories:", error);
-  }
+  const result = await getCategories();
 
   return (
     <HeaderContent
       currentPage={currentPage}
-      categories={categories}
+      categories={result.success ? result.data : []}
     />
   );
 }
