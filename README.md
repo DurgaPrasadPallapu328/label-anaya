@@ -99,7 +99,7 @@ Category routes and names come from the backend, without a fixed category list o
 
 Cart and wishlist survive reloads and synchronize same-origin tabs through storage events. Blocked storage leaves them usable in memory; cart UI shows a persistence notice. Demo session/selection data is scoped to the browser tab/session. There is no account or cross-device synchronization.
 
-**Category data flow:** Server Components and `proxy.ts` call `getCategories()`, which reads server-side `BACKEND_API_URL` and fetches `${baseUrl}/categories` with GET. With the local configuration below, this resolves to `http://localhost:3001/api/categories`. The expected JSON response is `{ data: Category[] }`; each category has string fields `id`, `name`, `slug`, and `image`. The helper returns `result.data` without runtime schema validation. The server-rendered header passes the records as props to the desktop category links, mobile menu, and search dialog; category/product pages also fetch through the helper.
+**Category data flow:** Server Components and `proxy.ts` call `getCategories()`, which reads server-side `BACKEND_API_URL` and fetches `${baseUrl}/categories` with GET. With the local configuration below, this resolves to `http://localhost:5000/api/categories`. The expected JSON response is `{ data: Category[] }`; each category has string fields `id`, `name`, `slug`, and `image`. The helper returns `result.data` without runtime schema validation. The server-rendered header passes the records as props to the desktop category links, mobile menu, and search dialog; category/product pages also fetch through the helper.
 
 **Caching:** Category fetching explicitly uses `cache: "no-store"` to bypass persistent fetch caching. No category revalidation interval or cache tags are configured, despite global Cache Components support. Identical GETs can be memoized within a server render; proxy validation runs separately. Development HMR can reuse fetch responses until navigation or a full reload.
 
@@ -117,13 +117,16 @@ Category reads are the implemented backend connection; there are no storefront A
 
 Use **Node.js 22.18+** (or a newer compatible release) and npm; the tests rely on Node's TypeScript stripping.
 
-Run the shared `label-anaya-backend` service alongside the storefront, with the backend listening on **port 3001**. Configure its database/media services in that repository. Set the storefront's server-side API base URL in ignored `.env.local`:
+Start the shared `label-anaya-backend` service at `http://localhost:5000`. Configure its database and media services in that repository. The separate admin dashboard uses `http://localhost:3001`.
+
+For a new checkout, copy `.env.example` to `.env` in the storefront root. Keep local settings in this single ignored file. The server appends `/categories` to the API base, so include `/api` with no trailing slash.
 
 ```dotenv
-BACKEND_API_URL=http://localhost:3001/api
+BACKEND_API_URL=http://localhost:5000/api
+NEXT_PUBLIC_WHATSAPP_NUMBER=
 ```
 
-The `/api` prefix belongs in the base URL because the helper appends `/categories`; use no trailing slash. Restart development after changing configuration. From this repository, start the storefront on its default **port 3000**:
+Restart the dev server after editing `.env`. Run these commands from the storefront root to install dependencies and start Next.js on port 3000.
 
 ```bash
 npm install
@@ -140,11 +143,11 @@ node --experimental-strip-types --test tests/*.test.mjs
 npm run build
 ```
 
-`test:cart` runs the cart domain/checkout tests; the direct Node command runs all four test files. There is no dedicated type-check or all-tests npm script. Use `npm start` after a production build.
+`test:cart` runs the cart domain/checkout tests; the direct Node command runs all four test files. There is no dedicated type-check or all-tests npm script. Use `npm start` after a production build. Only the development script pins port 3000. On Vercel or another host, set `BACKEND_API_URL` to the deployed API base including `/api` and let the host manage the port.
 
 `BACKEND_API_URL` and a reachable backend are required for category-dependent features. Database connection strings and Cloudinary secrets belong in the backend environment; keep credentials out of source control and public variables. This storefront has no authentication/payment service configuration.
 
-Optional **`NEXT_PUBLIC_WHATSAPP_NUMBER`**, in ignored `.env.local` or the hosting build environment, enables WhatsApp links when it is a valid international digits-only number. Leave it unset to hide those links. It is public build-time configuration: restart development or rebuild/redeploy after changes.
+Optional **`NEXT_PUBLIC_WHATSAPP_NUMBER`**, in ignored `.env` or the hosting build environment, enables WhatsApp links when it is a valid international digits-only number. Leave it unset to hide those links. It is public build-time configuration: restart development or rebuild/redeploy after changes.
 
 ## 7. Development Status & Next Steps
 
