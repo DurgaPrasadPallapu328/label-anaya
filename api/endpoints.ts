@@ -1,5 +1,9 @@
-const BASE_URL = process.env.BACKEND_API_URL?.trim().replace(/\/+$/, "");
+const base = (process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || "http://localhost:5000")
+  .replace(/\/+$/, "")
+  .replace(/(?:\/+api)+$/, "");
 
 export const API = {
-  categories: BASE_URL ? `${BASE_URL}/categories` : "",
+  health: base + "/api/health",
+  categories: base + "/api/categories",
+  products: base + "/api/products",
 };

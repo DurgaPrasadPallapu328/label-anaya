@@ -2,9 +2,8 @@
 export const instant = false;
 import { notFound } from "next/navigation";
 import { getCategories } from "@/api/categories";
-import { getProducts } from "@/lib/products";
 import { Breadcrumbs } from "@/components/shop/breadcrumbs";
-import { ProductGrid } from "@/components/shop/product-grid";
+import { CatalogGrid } from "@/components/shop/catalog-grid";
 
 
 type CategoryPageProps = {
@@ -25,12 +24,12 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
 
   if (!category) notFound();
 
-  const categoryProducts = await getProducts(category.slug);
+
 
   return (
     <>
       <Breadcrumbs current={category.name} />
-      <ProductGrid products={categoryProducts} />
+      <CatalogGrid category={category.slug} />
     </>
   );
 }

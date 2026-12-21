@@ -2,7 +2,7 @@
 
 ## 1. Project Overview
 
-Label Anaya is a customer-facing fashion e-commerce website for browsing clothing collections, exploring products, saving favorites, and managing a shopping bag. Category integration with the shared Label Anaya backend is implemented. Products remain locally defined sample data, and shopping state remains in the browser; authentication and Buy Now checkout are demos, with no real orders or payments.
+Label Anaya is a customer-facing fashion e-commerce website for browsing clothing collections, exploring products, saving favorites, and managing a shopping bag. Categories and products come from the shared backend. Shopping state remains in the browser. Authentication and Buy Now checkout are demos, with no real orders or payments.
 
 Related repositories:
 
@@ -10,14 +10,14 @@ Related repositories:
 - `label-anaya-admin` — Administrative dashboard.
 - `label-anaya-backend` — Shared backend services.
 
-The storefront retrieves categories from the shared backend through `GET /api/categories`. Product API, admin dashboard, inventory, and transaction integration remain pending.
+The storefront reads health, categories and products from the shared staging or local backend. Checkout and authentication remain demos.
 
 ## 2. Tech Stack
 
 - **Framework:** Next.js **16.4.5** App Router, React/React DOM **19.3.0**, and TypeScript **5** with strict checking.
 - **Styling:** Tailwind CSS **4** through `@tailwindcss/turbopack`, plus component CSS and system serif fonts. No third-party UI library is installed; dialogs, SVG icons, and animations are custom.
 - **State:** React state and custom `useSyncExternalStore` stores; browser `localStorage` and `sessionStorage`. No Redux, Zustand, or Context provider is used.
-- **API fetching:** Native server-side `fetch` in `api/categories.ts`; no API-client SDK is needed. Page components fetch category data.
+- **API fetching** uses native Fetch on the Next.js server. Search loads products through a same-origin route when opened.
 - **Remote images:** `next/image` supports Cloudinary category images through the HTTPS host and upload-path allowlist in `next.config.ts`.
 - **Tooling:** ESLint **9** with Next.js rules and Node's built-in test runner. No authentication, database, payment, or API-client SDK is installed.
 
@@ -29,7 +29,7 @@ The storefront retrieves categories from the shared backend through `GET /api/ca
 
 ```text
 app/                    # Routes, layouts, loading fallback, metadata, global styles
-  shop/[category]/      # Backend category lookup with local sample product grid
+  shop/[category]/      # Backend category lookup and product filtering
   products/[slug]/      # Shared product details template
   cart/, wishlist/      # Local shopping pages
   login/, checkout/     # Demo sign-in and Buy Now checkout
@@ -40,10 +40,12 @@ components/
   ui/                   # Icons, branded loaders, floating social controls
 api/                    # Server-side requests to the separate backend
   endpoints.ts          # Backend URLs
-  categories.ts         # Category requests
-lib/                    # Category types, sample products, purchase/wishlist/support utilities
+  categories.ts         # Category validation
+  products.ts           # Active products, variants, gallery and price mapping
+  request.ts            # Fetch timeout and error handling
+lib/                    # Catalog types, purchase/wishlist/support utilities
   categories.ts         # Category interface only; no hardcoded category array
-  products.ts           # Local sample products and filtering
+  products.ts           # Storefront product types
   cart/                 # Cart domain, store, storage, badge, checkout contract
 public/images/          # Brand/hero/category assets and sample product SVGs
 reference/              # Design handoff DOCX and homepage/cart reference images
@@ -55,24 +57,24 @@ Hooks live alongside their stores/components, including `useCart`, `useWishlist`
 
 ## 4. Pages & Features
 
-**Working** means implemented with backend categories or the current sample products/browser state, as described below. **Demo** means a working simulation without production services. **Placeholder** means incomplete content or UI.
+Catalog reads use the configured backend. Cart and wishlist persistence remain local.
 
 | Route | Current implementation | Status |
 | --- | --- | --- |
-| `/` | Collection 01 carousel, Shop All product grid and shared category navigation | Local navigation and sample products |
-| `/shop` | All 40 sample products in a responsive grid | Working with mock data |
-| `/shop/[category]` | Backend category validation/name; local sample products filtered by category slug | Working with backend categories and sample products |
-| `/products/[slug]` | Sample product gallery, pricing, purchase controls, information panels, related products; backend category breadcrumb | Working local controls; demo/content gaps below |
+| `/` | Collection 01 carousel, Shop All product grid and shared category navigation | Static navigation and live products |
+| `/shop` | Active products in a responsive grid | Backend |
+| `/shop/[category]` | Category lookup and product filtering by slug | Backend |
+| `/products/[slug]` | Gallery, pricing, sizes, product facts, related products | Backend with local purchase controls |
 | `/wishlist` | Saved products, heart-based removal, empty state | Working locally |
 | `/cart` | Items, quantity changes, confirmed removal, summary, Continue Shopping | Working locally; checkout disabled |
 | `/login` | Credential-free temporary demo session | Demo |
 | `/checkout` | Isolated Buy Now selection, total, and inline demo completion | Demo |
 
-Category pages validate navigation slugs against the backend. The local sample products use `kurtis`, `co-ord-sets`, `dresses`, `ethnic-wear`, and `western-wear`; backend slugs must match these values to populate their sample grids. A backend category without matching sample products shows the existing empty-collection state. Invalid product/category slugs are rejected by page lookup; category service failures are handled as described below.
+Category pages validate navigation slugs against the backend. Collections without products show an empty state.
 
-**Homepage, navigation & search — working.** A single persistent root-layout header contains the animated gold brand mark, direct desktop category links, mobile menu, search, wishlist, bag, and account controls. Edit the typed `heroSlides` array in `components/home/hero-section.tsx` for responsive artwork, alt text, copy and CTA links. All three banners display only a small product name near the bottom center, without text panels, descriptions, or CTA buttons. Banner images retain /shop navigation and fill each slide with cover sizing. Edit productName in heroSlides for each banner; all currently use Sage A-line Kurta Set because they reuse the same artwork. Slides 2 and 3 temporarily reuse Collection 01 artwork. The borderless carousel fills the page width, using a portrait mobile frame and landscape tablet/desktop frames, cover-fit responsive artwork, and enlarged unframed arrows flanking the pagination dots in one bottom-center row. Pagination dots are enlarged and centered and retain their active indicator without hover effects. Carousel layout uses no pixel units. The carousel advances every three seconds with swipe, arrows, indicators and pause/play. Mouse movement and hover never interrupt autoplay. Keyboard focus and hidden tabs suspend rotation. Reduced motion starts paused without sliding. Below it, the homepage uses the same `getProducts()` and `ProductGrid` as `/shop`, in catalog order. Desktop navigation, mobile links and search use `navigationCategories` in `lib/categories.ts`. Keep slugs aligned with the backend. The separate homepage category section is removed. Selecting a category opens /shop/[category], where getProducts(category.slug) filters the existing sample catalog. The /shop route remains available for all products and carousel links. Navigation switches to the hamburger menu below 90rem to avoid crowding. Search opens a dialog with an input and immediate suggestions, keyboard navigation, product prices, and empty results. It filters navigation categories and local sample products in the browser, without a search API request. Existing card/menu layouts, responsive styles, and navigation interactions are retained. The mobile layout also shows brand benefit statements; no announcement bar is implemented.
+**Homepage, navigation & search — working.** A single persistent root-layout header contains the animated gold brand mark, direct desktop category links, mobile menu, search, wishlist, bag, and account controls. Edit the typed `heroSlides` array in `components/home/hero-section.tsx` for responsive artwork, alt text, copy and CTA links. All three banners display only a small product name near the bottom center, without text panels, descriptions, or CTA buttons. Banner images retain /shop navigation and fill each slide with cover sizing. Edit productName in heroSlides for each banner; all currently use Sage A-line Kurta Set because they reuse the same artwork. Slides 2 and 3 temporarily reuse Collection 01 artwork. The borderless carousel fills the page width, using a portrait mobile frame and landscape tablet/desktop frames, cover-fit responsive artwork, and enlarged unframed arrows flanking the pagination dots in one bottom-center row. Pagination dots are enlarged and centered and retain their active indicator without hover effects. Carousel layout uses no pixel units. The carousel advances every three seconds with swipe, arrows, indicators and pause/play. Mouse movement and hover never interrupt autoplay. Keyboard focus and hidden tabs suspend rotation. Reduced motion starts paused without sliding. Below it, the homepage uses the same `getProducts()` and `ProductGrid` as `/shop`, in catalog order. Desktop navigation, mobile links and search use `navigationCategories` in `lib/categories.ts`. Keep slugs aligned with the backend. The separate homepage category section is removed. Selecting a category opens /shop/[category], where the grid filters active products by category slug. The /shop route remains available for all products and carousel links. Navigation switches to the hamburger menu below 90rem to avoid crowding. Search opens a dialog with an input and immediate suggestions, keyboard navigation, product prices, and empty results. It filters navigation categories and backend products in the browser. Existing card/menu layouts, responsive styles, and navigation interactions are retained. The mobile layout also shows brand benefit statements; no announcement bar is implemented.
 
-**Catalog & product details — local functionality with placeholder content.** Cards link to details and display names, INR prices, placeholder images, and wishlist hearts. Homepage, shop/category listings, and product-detail pages share a responsive outer container: 94% width on desktop, capped at 120rem for very wide displays, with existing mobile/tablet gutters. Card gaps and image proportions are unchanged. Grids use two/mobile, three/tablet, and four/desktop columns; filters and sorting are not implemented. Development-only discount previews appear on four products. Details provide selectable main images, vertical desktop thumbnails, horizontal mobile/tablet thumbnails, contain-fit images, and a keyboard-accessible enlarge dialog. All products share five labelled sample views: front, back, side, neckline, and sleeve/embroidery; these are not garment photographs. Size and whole-number quantity validation support configured limits, with a 99-per-line cap. Enabled demo sizes do not establish stock availability. Product breadcrumbs and the information accordion resolve the category name/link from backend categories using the sample product's `categorySlug`; if no category matches, those category elements are omitted. Other product facts and sizes remain local; descriptions, fabric/care, measurements, and delivery terms remain incomplete. Related products reuse existing cards.
+**Catalog and product details** use active products from the backend. Images follow sort order, with placeholder artwork for missing photos. The product page shows the returned description, garment details, fit and care. Disabled sizes and zero stock cannot be purchased. The cart uses backend variant IDs and integer paise.
 
 <a id="shopping-cart--implementation-and-user-experience"></a>
 
@@ -90,7 +92,7 @@ Category pages validate navigation slugs against the backend. The local sample p
 
 | Data | Current source and persistence |
 | --- | --- |
-| Products | Static sample array in `lib/products.ts`; `getProducts()` only filters local data. No product API or database persistence. |
+| Products | Server-side GET /api/products via `api/products.ts`. Prices convert from paise to INR for display. |
 | Categories | Shared backend through `api/categories.ts`; `lib/categories.ts` defines the `Category` interface and static navigation links. No browser persistence or hardcoded fallback array. |
 | Cart | Custom external store and validated, versioned `localStorage`: `label-anaya:cart:development:v1` in development; `label-anaya:cart:v1` otherwise. |
 | Wishlist | Custom external store; catalog product IDs in `localStorage` under `label-anaya:wishlist:v1`. |
@@ -100,28 +102,28 @@ Category pages validate navigation slugs against the backend. The local sample p
 
 Cart and wishlist survive reloads and synchronize same-origin tabs through storage events. Blocked storage leaves them usable in memory; cart UI shows a persistence notice. Demo session/selection data is scoped to the browser tab/session. There is no account or cross-device synchronization.
 
-**Category data flow:** Server Components call `getCategories()`, which uses the URL built in api/endpoints.ts from server-side `BACKEND_API_URL` and fetches `${baseUrl}/categories` with GET. With the local configuration below, this resolves to `http://localhost:5000/api/categories`. The expected JSON response is `{ data: Category[] }`; each category has string fields `id`, `name`, `slug`, and `image`. The helper also accepts `{ success: true, data: Category[] }`. Category and product pages fetch through the helper.
+**Backend contract** GET /api/categories and GET /api/products return `{ data: [...] }`. The category page matches slugs against categories. Details use the product?s own category fields. Search requests mapped products from the same-origin /api/products route when opened. Navbar category links stay local.
 
 **Caching:** Category fetching explicitly uses `cache: "no-store"` to bypass persistent fetch caching. No category revalidation interval or cache tags are configured, despite global Cache Components support. Identical GETs can be memoized within a server render. Development HMR can reuse fetch responses until navigation or a full reload.
-
+**Loading and caching** Uncached requests have a 90-second timeout to accommodate Render cold starts. A hosting platform can impose a shorter limit. Configure its function timeout accordingly. The homepage streams products separately from the carousel.
 **Loading and errors:**
 
 - The backend must send public, shopper-safe text in `message` for failed HTTP responses or `{ success: false, message }`. Never include stack traces or secrets. The storefront uses a fallback when no usable message is available.
-- The homepage grid and shop page show the error in place of categories. Header links remain available during outages. Product details remain visible alongside the message.
+- The product grid shows empty collections and request errors. Header links remain available during outages.
 - Pages call `notFound()` for unknown slugs. Category request failures render inline without forcing an HTTP 503.
 
-Category reads are the implemented backend connection; there are no storefront API route handlers or Server Actions for products or shopping transactions. `CheckoutGateway.createSession` is an interface only; `buildCheckoutRequest` prepares product/variant IDs and quantities. Future integration must authenticate users and validate catalog IDs, stock, prices, shipping, and totals on the server before payment/order creation. Browser snapshots and the demo marker must never authorize transactions. The design handoff's Supabase/Razorpay suggestions are planning references; neither is installed or connected. See [cart integration guidance](docs/pages/cart.md) for the existing data boundaries.
+The same-origin GET /api/health checks the backend on demand and returns 503 if unavailable. Checkout remains a demo. A future payment integration must validate prices, stock and identities on the server.
 
 ## 6. Local Development
 
 Use **Node.js 22.18+** (or a newer compatible release) and npm; the tests rely on Node's TypeScript stripping.
 
-Start the shared `label-anaya-backend` service at `http://localhost:5000`. Configure its database and media services in that repository. The separate admin dashboard uses `http://localhost:3001`.
+Copy `.env.example` to `.env` for a new checkout. Set one public base URL. Use the staging origin below or `http://localhost:5000` for a running local backend (also the fallback when unset).
 
-For a new checkout, copy `.env.example` to `.env` in the storefront root. Keep local settings in this single ignored file. The server appends `/categories` to the API base, so include `/api` with no trailing slash.
+Use the origin without /api. The endpoint configuration removes trailing slashes and redundant /api suffixes.
 
 ```dotenv
-BACKEND_API_URL=http://localhost:5000/api
+NEXT_PUBLIC_API_BASE_URL=https://label-anaya-backend-staged.onrender.com
 NEXT_PUBLIC_WHATSAPP_NUMBER=
 ```
 
@@ -142,9 +144,9 @@ node --experimental-strip-types --test tests/*.test.mjs
 npm run build
 ```
 
-`test:cart` runs the cart domain/checkout tests; the direct Node command runs all four test files. There is no dedicated type-check or all-tests npm script. Use `npm start` after a production build. Only the development script pins port 3000. On Vercel or another host, set `BACKEND_API_URL` to the deployed API base including `/api` and let the host manage the port.
+### Hosting and verification
 
-`BACKEND_API_URL` and a reachable backend are required for category-dependent features. Database connection strings and Cloudinary secrets belong in the backend environment; keep credentials out of source control and public variables. This storefront has no authentication/payment service configuration.
+Deploy as a Next.js service with a Node runtime. Set `NEXT_PUBLIC_API_BASE_URL` to the staging origin above in the hosting environment before building. Run `npm ci`, `npm run build` and `npm start` or use the Next.js hosting preset. Rebuild and redeploy after changing public variables. Check /api/health for `{"status":"ok"}`, then verify /shop and a product page. Backend requests run on the server so browser CORS permission is unnecessary. Keep database credentials and Cloudinary secrets exclusively on the backend.
 
 Optional **`NEXT_PUBLIC_WHATSAPP_NUMBER`**, in ignored `.env` or the hosting build environment, enables WhatsApp links when it is a valid international digits-only number. Leave it unset to hide those links. It is public build-time configuration: restart development or rebuild/redeploy after changes.
 
@@ -152,19 +154,19 @@ Optional **`NEXT_PUBLIC_WHATSAPP_NUMBER`**, in ignored `.env` or the hosting bui
 
 **Completed**
 
-- [x] Responsive homepage/navigation, local catalog search, collection grids, and product routes.
+- [x] Responsive navigation, catalog search, collection grids and product routes.
 - [x] Shared backend category integration: category routing/validation, and product category breadcrumbs, with Cloudinary remote-image support.
-- [x] Interactive sample gallery, validated purchase controls, persistent local cart/drawer, confirmed removal, and wishlist.
+- [x] Backend product gallery, purchase controls and local cart.
 - [x] Branded loaders, cart delivery animation, and external social/support link UI.
 
 **Partially Completed**
 
-- [ ] Product catalog: mock records, generic sample images, unknown stock, and incomplete product/care/fit/delivery content.
+- [ ] Verify the full production catalog and inventory rules before launch.
 - [ ] Authentication and Buy Now checkout: functional demos only; cart checkout remains disabled.
 
 **Pending, in priority order**
 
-- [ ] Integrate product APIs and the admin dashboard, connect inventory/product media services, and replace sample content with verified product data.
+- [ ] Connect order creation and server-side checkout validation.
 - [ ] Implement real signup/login, secure sessions, and authorized account/cart/wishlist persistence.
 - [ ] Add customer/shipping forms, server-validated checkout, verified payments, durable orders, confirmation, and tracking; isolate or retire production demo flows.
 - [ ] Confirm shipping/returns/privacy terms and support destinations; complete device/browser/accessibility and end-to-end checkout checks, including narrow-screen header behavior at high zoom.

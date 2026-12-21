@@ -9,10 +9,10 @@ export function preparePurchase(product: Product, size: string, quantity: number
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > limit) throw new Error(`Choose a whole-number quantity from 1 to ${limit}.`);
   return {
     productId: product.id,
-    variantId: options.length ? `${product.id}:${size}` : null,
+    variantId: option?.variantId ?? null,
     name: product.name,
     size: options.length ? size : null,
-    unitPriceMinor: product.price * 100,
+    unitPriceMinor: Math.round(product.price * 100),
     currency: "INR",
     imageUrl: product.images?.[0]?.src ?? product.image,
     availability: { status: "unknown", ...(option?.maxQuantity !== undefined ? { maxQuantity: option.maxQuantity } : {}) },

@@ -19,7 +19,19 @@ for (const extension of ['.ts', '.tsx']) {
 }
 // Node's static-render harness has no CSS loader; layout is checked in a browser.
 loadProject.extensions['.css'] = (mod) => { mod.exports = {}; };
-const { products } = loadProject('../lib/products.ts');
+const { parseProducts } = loadProject('../api/products.ts');
+const fixture = {
+  id: 'p1', name: 'Test kurti', slug: 'test-kurti', categorySlug: 'kurtis',
+  categoryName: 'Kurtis', isActive: true, sellingPricePaise: 159999,
+  variants: ['S','M','L','XL'].map(size => ({
+    id: 'variant-' + size, size, stockQuantity: 10, isActive: size !== 'XL'
+  })),
+  images: [1, 0].map(order => ({
+    id: 'img-' + order, sortOrder: order, role: 'front_view',
+    url: 'https://res.cloudinary.com/a0xviobv/image/upload/test-' + order + '.webp'
+  }))
+};
+const products = parseProducts({data: [fixture, {...fixture, id: 'p2', slug: 'second'}]});
 const { preparePurchase } = loadProject('../lib/product-purchase.ts');
 const { addCartItem, getCartItemCount } = loadProject('../lib/cart/domain.ts');
 const { buildCheckoutRequest } = loadProject('../lib/cart/checkout.ts');
@@ -48,35 +60,52 @@ test('existing cart merges exact sizes while isolated checkout never changes the
   const before = JSON.stringify(cart);
   const selection = preparePurchase(products[1], 'L', 4);
   const request = buildCheckoutRequest([{ id: 'buy-now', product: selection, quantity: 4 }]);
-  assert.deepEqual(request.lines, [{ productId: products[1].id, variantId: products[1].id + ':L', quantity: 4 }]);
+  assert.deepEqual(request.lines, [{ productId: products[1].id, variantId: 'variant-L', quantity: 4 }]);
   assert.equal(JSON.stringify(cart), before);
   assert.ok(!JSON.stringify(request).includes('unitPriceMinor'));
 });
 
-test('all 40 products supply five distinct, labelled sample assets and varying demo sizes', () => {
-  assert.equal(products.length, 40);
-  assert.notDeepEqual(products[0].sizes, products[1].sizes);
-  for (const product of products) {
-    assert.equal(product.images.length, 5);
-    assert.equal(new Set(product.images.map(image => image.src)).size, 5);
-    for (const image of product.images) {
-      assert.ok(fs.existsSync(path.join('public', image.src)));
-      assert.ok(image.label.includes('Sample'));
-      assert.ok(image.alt.includes(product.name));
-    }
-  }
+test('staging catalog maps paise, image order, visibility and stock', () => {
+  assert.equal(products[0].price, 1599.99);
+  assert.equal(products[0].images[0].id, 'img-0');
+  assert.equal(products[0].image, fixture.images[1].url);
+  assert.deepEqual(parseProducts({data: [{...fixture, isActive: false}]}), []);
+  assert.throws(() => parseProducts({data: null}));
+  assert.throws(() => parseProducts({data: [{...fixture, sellingPricePaise: -1}]}));
+  const [empty] = parseProducts({data: [{...fixture, images: [], variants: [
+    {id: 'v', size: 'M', isActive: true, stockQuantity: 0}
+  ]}]});
+  assert.equal(empty.image, '/images/product-placeholder.svg');
+  assert.throws(() => preparePurchase(empty, 'M', 1));
 });
 
 test('gallery renders empty, legacy single, and multiple images with unique accessible targets', () => {
   assert.ok(renderToStaticMarkup(React.createElement(ProductImageGallery, { images: [] })).includes('Product image unavailable'));
-  const single = renderToStaticMarkup(React.createElement(ProductImageGallery, { images: [{ id: 'main', src: products[0].image, alt: products[0].name, label: 'Main' }] }));
+  // The standalone renderer runs outside Next's remote image configuration.
+  const images = products[0].images.map((image, index) => ({
+    ...image, src: index ? '/images/sample-back.svg' : '/images/sample-front.svg'
+  }));
+  const single = renderToStaticMarkup(React.createElement(ProductImageGallery, { images: [{ id: 'main', src: images[0].src, alt: products[0].name, label: 'Main' }] }));
   assert.equal((single.match(/aria-pressed=/g) || []).length, 1);
   assert.ok(!single.includes('>Next</button>'));
   const html = renderToStaticMarkup(React.createElement('div', null,
-    React.createElement(ProductImageGallery, { images: products[0].images }),
-    React.createElement(ProductImageGallery, { images: products[1].images })));
+    React.createElement(ProductImageGallery, { images }),
+    React.createElement(ProductImageGallery, { images })));
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
   assert.equal(new Set(ids).size, ids.length);
   assert.equal((html.match(/aria-pressed="true"/g) || []).length, 2);
   for (const match of html.matchAll(/aria-(?:controls|labelledby)="([^"]+)"/g)) assert.ok(ids.includes(match[1]));
+});
+
+test('catalog errors preserve public messages and reject invalid payloads', async t => {
+  const { getProducts } = loadProject('../api/products.ts');
+  const { getCategories } = loadProject('../api/categories.ts');
+  const mock = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({success: false, message: 'Unavailable'}, {status: 503}));
+  assert.deepEqual(await getProducts(), {success: false, message: 'Unavailable'});
+  mock.mock.mockImplementation(async () => Response.json({data: []}));
+  assert.deepEqual(await getCategories(), {success: true, data: []});
+  mock.mock.mockImplementation(async () => Response.json({data: null}));
+  t.mock.method(console, 'error', () => {});
+  assert.equal((await getProducts()).success, false);
 });

@@ -17,7 +17,7 @@ export function ProductPrice({ price, originalPrice, demoDiscount = false, varia
   return (
     <p className={`flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 ${variant === "card" ? "mt-auto justify-center pt-2" : "mt-5"}`}>
       <span className={`whitespace-nowrap font-bold text-olive ${variant === "card" ? "text-base sm:text-xl" : "text-2xl"}`}>
-        <span className="sr-only">Selling price: </span>{formatCartMoney(price * 100)}
+        <span className="sr-only">Selling price: </span>{formatCartMoney(Math.round(price * 100))}
       </span>
       {discounted && (
         <>

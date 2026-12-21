@@ -1,10 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { products } from "./products";
 
 const storageKey = "label-anaya:wishlist:v1";
-const catalog = new Set(products.map((product) => product.id));
 const empty: readonly string[] = [];
 let ids: readonly string[] = empty;
 let hydrated = false;
@@ -13,7 +11,7 @@ const listeners = new Set<() => void>();
 export function parseWishlist(raw: string | null): readonly string[] {
   try {
     const data: unknown = JSON.parse(raw ?? "[]");
-    return Array.isArray(data) ? [...new Set(data.filter((id): id is string => typeof id === "string" && catalog.has(id)))] : [];
+    return Array.isArray(data) ? [...new Set(data.filter((id): id is string => typeof id === "string" && id.trim().length > 0))] : [];
   } catch { return []; }
 }
 
@@ -48,7 +46,7 @@ export function replaceWishlist(next: readonly string[]) {
 }
 
 export function toggleWishlist(id: string) {
-  if (!catalog.has(id)) return;
+  if (!id.trim()) return;
   const current = snapshot();
   replaceWishlist(current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
 }

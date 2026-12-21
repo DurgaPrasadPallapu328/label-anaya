@@ -28,9 +28,12 @@ export function ProductInformationAccordion({ product, categoryName }: { product
   const controls: Record<Topic, string> = { details: `${prefix}-details`, care: `${prefix}-care`, fit: `${prefix}-fit`, delivery: `${prefix}-delivery` };
   const sizes = product.sizes?.filter(option => option.enabled && option.maxQuantity !== 0).map(option => option.size);
   const items: { key: Topic; title: string; content: ReactNode }[] = [
-    { key: "details", title: "Product Details", content: <dl className="product-information-facts"><div><dt>Product</dt><dd>{product.name}</dd></div>{categoryName && <div><dt>Collection</dt><dd>{categoryName}</dd></div>}</dl> },
-    { key: "care", title: "Fabric & Care", content: <p>Fabric and care details will be updated soon.</p> },
-    { key: "fit", title: "Size & Fit", content: <>{!!sizes?.length && <p>Available sizes: {sizes.join(", ")}.</p>}<p>Verified measurements and fit details will be updated soon.</p></> },
+    { key: "details", title: "Product Details", content: <dl className="product-information-facts"><div><dt>Product</dt><dd>{product.name}</dd></div>{categoryName && <div><dt>Collection</dt><dd>{categoryName}</dd></div>}{Object.entries({
+      Description: product.description, Neckline: product.neckline,
+      Sleeves: product.sleeve, Length: product.garmentLength,
+    }).map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl> },
+    { key: "care", title: "Fabric & Care", content: <p>{[product.fabric, product.careInstructions].filter(Boolean).join(" - ") || "Fabric and care details will be updated soon."}</p> },
+    { key: "fit", title: "Size & Fit", content: <>{!!sizes?.length && <p>Available sizes: {sizes.join(", ")}.</p>}<p>{product.fit || "Verified measurements and fit details will be updated soon."}</p></> },
     { key: "delivery", title: "Delivery Information", content: <p>Delivery details will be confirmed during checkout.</p> },
   ];
   function open(topic: Topic) {

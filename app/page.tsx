@@ -1,10 +1,10 @@
+import { Suspense } from "react";
 import { HeroSection } from "@/components/home/hero-section";
 import { TrustBenefits } from "@/components/home/trust-benefits";
 
-import { ProductGrid } from "@/components/shop/product-grid";
-import { getProducts } from "@/lib/products";
+import { CatalogGrid } from "@/components/shop/catalog-grid";
 
-export default async function Home() {
+export default function Home() {
   return (
     <>
 
@@ -12,7 +12,9 @@ export default async function Home() {
       <main id="main-content">
         <HeroSection />
         <div className="product-listing-container py-6">
-          <ProductGrid products={await getProducts()} />
+          <Suspense fallback={<p role="status" className="py-6 text-center">Loading products...</p>}>
+            <CatalogGrid />
+          </Suspense>
         </div>
 
         <TrustBenefits />

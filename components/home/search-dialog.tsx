@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { products } from "@/lib/products";
+import type { Product } from "@/lib/products";
 import { formatCartMoney } from "@/lib/cart/domain";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
@@ -18,12 +18,32 @@ export function SearchDialog() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [products, setProducts] = useState<Product[] | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!open || products) return;
+    const controller = new AbortController();
+    async function loadProducts() {
+      try {
+        const response = await fetch("/api/products", { signal: controller.signal });
+        const result = await response.json();
+        if (!result.success) setError(result.message);
+        else setProducts(result.data);
+      } catch {
+        if (!controller.signal.aborted) setError("Unable to load products. Please try again.");
+      }
+    }
+    void loadProducts();
+    return () => controller.abort();
+  }, [open, products]);
+
   const normalizedQuery = query.trim().toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
   const matches = (name: string) => name.toLocaleLowerCase().replace(/[^a-z0-9]/g, "").includes(normalizedQuery);
   const categoryResults = navigationCategories.filter((category) => matches(category.name)).map((category) => ({
     key: "category-" + category.slug, name: category.name, href: "/shop/" + category.slug, group: "Categories", image: null as string | null, price: null as number | null,
   }));
-  const productResults = products.filter((product) => matches(product.name)).map((product) => ({
+  const productResults = (products ?? []).filter((product) => matches(product.name)).map((product) => ({
     key: "product-" + product.id, name: product.name, href: "/products/" + product.slug, group: "Products", image: product.image || "/images/product-placeholder.svg", price: product.price,
   }));
   const results = [...new Map([...categoryResults, ...productResults].map((result) => [result.key, result])).values()];
@@ -98,6 +118,7 @@ export function SearchDialog() {
           setQuery("");
           setActiveIndex(-1);
           dialog.current?.showModal();
+          setError("");
           setOpen(true);
           input.current?.focus({ preventScroll: true });
           if (resultsPane.current) resultsPane.current.scrollTop = 0;
@@ -180,14 +201,16 @@ export function SearchDialog() {
                   {results.map((result, index) => result.group === group && (
                     <Link key={result.key} ref={(element) => { resultLinks.current[index] = element; }} id={`${instanceId}-result-${index}`} href={result.href} role="option" aria-selected={activeIndex === index} tabIndex={-1} className="search-option dropdown-link flex items-center gap-3" onMouseEnter={() => setActiveIndex(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => dialog.current?.close()}>
                       {result.image && <SearchThumbnail src={result.image} name={result.name} />}
-                      <span className="min-w-0 flex-1 break-words">{result.name}{result.price !== null && <span className="mt-1 block text-base font-bold text-olive">{formatCartMoney(result.price * 100)}</span>}</span>
+                      <span className="min-w-0 flex-1 break-words">{result.name}{result.price !== null && <span className="mt-1 block text-base font-bold text-olive">{formatCartMoney(Math.round(result.price * 100))}</span>}</span>
                       <Icon name="arrow" className="size-5 shrink-0" />
                     </Link>
                   ))}
                 </div>
               ))}
             </div>
-            {results.length === 0 && <p className="search-empty text-lg">No matching products found. Try another name or category.</p>}
+            {error && <p role="alert">{error}</p>}
+            {!products && !error && <p role="status">Loading products...</p>}
+            {products && results.length === 0 && <p className="search-empty text-lg">No matching products found. Try another name or category.</p>}
           </div>
         </div>
       </dialog>
