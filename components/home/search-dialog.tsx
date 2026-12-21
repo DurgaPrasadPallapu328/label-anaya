@@ -6,13 +6,9 @@ import { formatCartMoney } from "@/lib/cart/domain";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "@/components/ui/icon";
-import type { Category } from "@/lib/categories";
+import { navigationCategories } from "@/lib/categories";
 
-export function SearchDialog({
-  categories,
-}: {
-  categories: readonly Category[];
-}) {
+export function SearchDialog() {
   const instanceId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -24,8 +20,8 @@ export function SearchDialog({
   const [activeIndex, setActiveIndex] = useState(-1);
   const normalizedQuery = query.trim().toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
   const matches = (name: string) => name.toLocaleLowerCase().replace(/[^a-z0-9]/g, "").includes(normalizedQuery);
-  const categoryResults = categories.filter((category) => matches(category.name)).map((category) => ({
-    key: "category-" + category.id, name: category.name, href: "/shop/" + category.slug, group: "Categories", image: null as string | null, price: null as number | null,
+  const categoryResults = navigationCategories.filter((category) => matches(category.name)).map((category) => ({
+    key: "category-" + category.slug, name: category.name, href: "/shop/" + category.slug, group: "Categories", image: null as string | null, price: null as number | null,
   }));
   const productResults = products.filter((product) => matches(product.name)).map((product) => ({
     key: "product-" + product.id, name: product.name, href: "/products/" + product.slug, group: "Products", image: product.image || "/images/product-placeholder.svg", price: product.price,

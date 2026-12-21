@@ -4,17 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
-import type { Category } from "@/lib/categories";
+import { navigationCategories } from "@/lib/categories";
 import { getCartItemCount } from "@/lib/cart/domain";
 import { useCart } from "@/lib/cart/store";
 import { openCartDrawer } from "@/lib/cart/drawer";
 
-export function MobileMenu({
-  categories,
-}: {
-  currentPage?: "home" | "cart" | "product" | "wishlist";
-  categories: readonly Category[];
-}) {
+export function MobileMenu() {
   const pathname = usePathname();
   const { items } = useCart();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -51,7 +46,7 @@ export function MobileMenu({
           <nav aria-label="Mobile navigation" className="mt-5 flex flex-col" onClick={(event) => { if ((event.target as HTMLElement).closest("a")) dialog.current?.close(); }}>
             <Link href="/" aria-current={pathname === "/" ? "page" : undefined} className="drawer-link">Home</Link>
             <div className="my-3 border-t border-olive/20" />
-            {categories.map((category) => <Link key={category.id} href={`/shop/${category.slug}`} aria-current={pathname === `/shop/${category.slug}` ? "page" : undefined} className="drawer-link">{category.name}</Link>)}
+            {navigationCategories.map((category) => <Link key={category.slug} href={`/shop/${category.slug}`} aria-current={pathname === `/shop/${category.slug}` ? "page" : undefined} className="drawer-link">{category.name}</Link>)}
             <div className="my-3 border-t border-olive/20" />
             <Link href="/wishlist" aria-current={pathname === "/wishlist" ? "page" : undefined} className="drawer-link">Wishlist</Link>
             <Link href="/login" className="drawer-link">Your account</Link>

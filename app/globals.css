@@ -188,7 +188,6 @@ body:has(dialog[open]) { overflow: hidden; }
   .header-actions { gap: clamp(20px, 3.2vw, 60px); }
   .icon-button > svg { width: clamp(26px, 2.1vw, 38px); height: clamp(26px, 2.1vw, 38px); }
   .cart-count { right: -5px; top: -3px; width: 25px; height: 25px; font-size: 17px; }
-  .shop-dropdown { top: calc(100% + 16px); left: -16px; min-width: 230px; }
   .hero { min-height: clamp(360px, 28.47vw, 600px); }
   .hero-image { width: 88%; object-position: 50% 4%; mask-image: linear-gradient(to right, transparent, #000 10%); }
   .hero-content { width: 48%; padding: 3.95% 0 0 9.85%; }
@@ -339,7 +338,6 @@ body:has(dialog[open]) { overflow: hidden; }
 /* Keep header dropdowns above ordinary content; native dialogs stay in the top layer. */
 .site-header { z-index: 40; overflow: visible; }
 .header-inner, .desktop-navigation { overflow: visible; }
-.shop-dropdown { max-height: calc(100vh - var(--site-header-height) - 2rem); max-height: calc(100dvh - var(--site-header-height) - 2rem); overflow-y: auto; overscroll-behavior: contain; }
 
 /* Content can grow with wrapping and text zoom; media keep their existing proportions. */
 .hero-content { padding-bottom: clamp(1.25rem, 2.5vw, 3rem); }
