@@ -72,7 +72,7 @@ Catalog reads use the configured backend. Cart and wishlist persistence remain l
 
 Category pages validate navigation slugs against the backend. Collections without products show an empty state.
 
-**Homepage, navigation & search — working.** A single persistent root-layout header contains the animated gold brand mark, direct desktop category links, mobile menu, search, wishlist, bag, and account controls. Edit the typed `heroSlides` array in `components/home/hero-section.tsx` for responsive artwork, alt text, copy and CTA links. All three banners display only a small product name near the bottom center, without text panels, descriptions, or CTA buttons. Banner images retain /shop navigation and fill each slide with cover sizing. Edit productName in heroSlides for each banner; all currently use Sage A-line Kurta Set because they reuse the same artwork. Slides 2 and 3 temporarily reuse Collection 01 artwork. The borderless carousel fills the page width, using a portrait mobile frame and landscape tablet/desktop frames, cover-fit responsive artwork, and enlarged unframed arrows flanking the pagination dots in one bottom-center row. Pagination dots are enlarged and centered and retain their active indicator without hover effects. Carousel layout uses no pixel units. The carousel advances every three seconds with swipe, arrows, indicators and pause/play. Mouse movement and hover never interrupt autoplay. Keyboard focus and hidden tabs suspend rotation. Reduced motion starts paused without sliding. Below it, the homepage uses the same `getProducts()` and `ProductGrid` as `/shop`, in catalog order. Desktop navigation, mobile links and search use `navigationCategories` in `lib/categories.ts`. Keep slugs aligned with the backend. The separate homepage category section is removed. Selecting a category opens /shop/[category], where the grid filters active products by category slug. The /shop route remains available for all products and carousel links. Navigation switches to the hamburger menu below 90rem to avoid crowding. Search opens a dialog with an input and immediate suggestions, keyboard navigation, product prices, and empty results. It filters navigation categories and backend products in the browser. Existing card/menu layouts, responsive styles, and navigation interactions are retained. The mobile layout also shows brand benefit statements; no announcement bar is implemented.
+**Homepage, navigation & search — working.** A single persistent root-layout header contains the animated gold brand mark, direct desktop category links, mobile menu, search, wishlist, bag, and account controls. Edit the typed `heroSlides` array in `components/home/hero-section.tsx` for responsive artwork, alt text, copy and CTA links. All three banners display only a small product name near the bottom center, without text panels, descriptions, or CTA buttons. Banner images retain /shop navigation and fill each slide with cover sizing. Edit productName in heroSlides for each banner; all currently use Sage A-line Kurta Set because they reuse the same artwork. Slides 2 and 3 temporarily reuse Collection 01 artwork. The borderless carousel fills the page width, using 75dvh on mobile and the available dynamic viewport height beneath the sticky header on tablet/desktop, with cover-fit responsive artwork, and enlarged unframed arrows flanking the pagination dots in one bottom-center row. Pagination dots are enlarged and centered and retain their active indicator without hover effects. Carousel layout uses no pixel units. The carousel advances every three seconds with swipe, arrows and indicators. The pause/play button is currently commented out. Mouse movement and hover never interrupt autoplay. Keyboard focus and hidden tabs suspend rotation. Reduced motion starts paused without sliding. Below it, the homepage uses the same `getProducts()` and `ProductGrid` as `/shop`, in catalog order. Desktop navigation, mobile links and search use `navigationCategories` in `lib/categories.ts`. Keep slugs aligned with the backend. The separate homepage category section is removed. Selecting a category opens /shop/[category], where the grid filters active products by category slug. The /shop route remains available for all products and carousel links. Navigation uses the hamburger only below 768 CSS pixels, the complete horizontal navbar in one row from 768px to below 1024px, and the existing single-row navbar from 1024px upward. All Home/category links and search, wishlist, bag/count and account controls remain available. Search opens a dialog with an input and immediate suggestions, keyboard navigation, product prices, and empty results. It filters navigation categories and backend products in the browser. Existing card/menu layouts, responsive styles, and navigation interactions are retained. The mobile layout also shows brand benefit statements; no announcement bar is implemented.
 
 **Catalog and product details** use active products from the backend. Images follow sort order, with placeholder artwork for missing photos. The product page shows the returned description, garment details, fit and care. Disabled sizes and zero stock cannot be purchased. The cart uses backend variant IDs and integer paise.
 
@@ -88,7 +88,83 @@ Category pages validate navigation slugs against the backend. Collections withou
 
 **Loading, animations & support — implemented UI.** The existing Label Anaya animation covers startup and transition-driven internal link navigation. A shared React transition retains the previous page beneath a translucent blurred overlay until the destination is ready; the header and cart drawer remain mounted. Category/product routes intentionally use instant = false to await uncached data instead of replacing content with route fallbacks. No navigation delay or safety timer is used. Add to Cart immediately updates the store and uses a decorative two-second burgundy bird flight before opening the bag after a short pause; reduced motion skips the flight. Floating Instagram and optionally configured WhatsApp links open external services. WhatsApp pre-fills an editable enquiry without sending it automatically; account registration/ownership is not verified by the application. Keyboard controls, focus handling, live status messages, and reduced-motion styles are implemented; broader device/accessibility verification remains necessary.
 
+### Responsive layout and support controls
+
+Layout follows the actual CSS viewport: **mobile below 768px**, **tablet/iPad from
+768px to below 1024px**, and **laptop/desktop from 1024px upward**. One persistent
+header shares the same logo, navigation destinations, utilities and shopping stores.
+Mobile keeps its existing drawer; tablets fit the logo, all six links and four utilities
+in one row, using 16px navigation text and 44px utility targets. Laptops use the existing
+single row. Wider desktops retain the existing spacing. CSS controls layout, without device detection or resize
+listeners. A matchMedia change closes an open mobile dialog at 768px, releasing the
+native backdrop and document scroll lock. Header height also drives scroll offsets.
+
+Below 768px, the homepage hero uses `height: 75vh; height: 75dvh`: 75% of the complete
+visible viewport, without subtracting the separate header. At 440×956 it is 717px,
+with the unchanged 64px header and next section starting at 781px. At 768px upward,
+the approved `calc(100dvh - var(--site-header-height))` sizing and `100vh` fallback
+remain unchanged. The same responsive property sets the actual sticky header's border-box
+height: 64px below 640px, 68px from 640px to below 1024px, and 72px upward. A fixed
+single height or JavaScript measurement is unnecessary. The carousel track and all
+slides fill this definite remaining height instead of using width-based aspect
+ratios. Images retain their original sources, responsive optimization/loading and
+`object-fit: cover`; landscape artwork uses a subject-aware focal position in tall
+tablet viewports. Cover cropping varies with aspect ratio and does not promise the
+entire original photo remains visible. Only the hero viewport clips slide animation
+overflow; it has no independent scrolling. Normal homepage scrolling still reaches
+the product sections immediately after the hero. No document scroll lock was added.
+
+One root-layout social group serves every route. Instagram stays above configured
+WhatsApp at the bottom-right, using the existing safe-area/visual-viewport offsets,
+SVGs, colors, destinations, labels, external-link behavior and 15-second/three-second
+mascot cadence. Both links remain visible at every supported width when WhatsApp is
+configured. They intentionally hide and pause behind native dialogs and fullscreen
+brand loaders, then return when those overlays close. Missing/invalid WhatsApp
+configuration retains its documented opt-out behavior.
+
+The dependency-free Chromium regression runner uses an installed Chrome/Edge and
+Node's WebSocket. After building, start the opt-in fixture server on the existing
+port, then run the browser checks in another terminal:
+
+```bash
+node --require ./tests/helpers/catalog-fixture.cjs node_modules/next/dist/bin/next start --port 3000
+node tests/responsive.browser.mjs
+```
+
+Stop only your own server before starting that fixture server. The preloader supplies
+process-local catalog GET responses; the browser supplies fixture image responses.
+Neither is imported by the application, and no live records, orders, payments or
+support messages are created. Run ordinary development/production commands for the
+configured backend. General results go to ignored `coverage/responsive/`; hero
+screenshots and measured geometry go to `coverage/hero-navbar/before/` and `after/`.
+
+Validation performed: production build, `npx tsc --noEmit`, 15 existing Node tests,
+the eight-test cart command, and ESLint (zero errors; one existing unused `Title`
+warning in `hero-section.tsx`). Actual headless Chrome checks cover the requested
+27 widths across 12 routes plus 35 explicit width/height cases with every hero slide,
+height-only resizing, populated local shopping flows, native dialogs, touch and
+keyboard navigation, and breakpoint transitions. Hero geometry uses a 2px rounding
+tolerance and verifies header/hero alignment, image cover, controls and page scrolling.
+Live API verification is separate from fixture-backed responsive checks: with the
+existing local backend running on port 5000, health/products/categories returned 200
+and the normal development storefront rendered both actual backend products without
+the product API TypeError. See the backend availability note below.
+Physical iPad/HP ENVY testing, Safari/Firefox, actual 100%/125%/150% browser toolbar
+zoom, real mobile safe areas/keyboards, and broader catalog/inventory checks remain
+manual. Both existing live products and their images were verified. CSS widths
+equivalent to zoom were checked; pinch emulation is not
+claimed as browser zoom testing. See the audit for exact coverage and limitations.
+
 ## 5. State Management & Backend Integration
+
+**Local backend availability:** The product request error was `TypeError: fetch
+failed`, caused by `ECONNREFUSED` because the backend was stopped. The effective URL
+was already correct: `http://localhost:5000/api/products`. The unset public base URL
+correctly uses that documented fallback; no environment or URL correction was
+needed. Start the existing backend with `npm.cmd run dev` from `label-anaya-backend`
+before using the storefront on port 3000. Starting the existing backend resolved the
+live requests without changing request code, logging, `unstable_rethrow`, contracts,
+caching or configuration. Only read-only GET verification was performed.
 
 | Data | Current source and persistence |
 | --- | --- |
@@ -174,7 +250,7 @@ Optional **`NEXT_PUBLIC_WHATSAPP_NUMBER`**, in ignored `.env` or the hosting bui
 
 **Documentation drift:** The reference handoff predates implementation and postpones favorites despite the working wishlist. The cart guide still describes older Continue Shopping placement. These references are not evidence of current feature completion.
 
-**Known source inconsistencies:** Social controls check for a fullscreen-loader attribute that the branded loader does not emit, leaving loader visibility handling incomplete.
+**Responsive validation:** See [the responsive audit](docs/responsive-audit.md) for the feature inventory, browser matrix, validation results and remaining device checks.
 
 ## 8. Developer Guidelines
 

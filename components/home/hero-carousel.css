@@ -3,12 +3,19 @@
   --glide: 600ms cubic-bezier(.22,.61,.36,1);
   position: relative; isolation: isolate;
   width: 100%; max-width: 100%; margin: 0; padding: 0;
-  border: 0; border-radius: 0; overflow: hidden;
+  /* The sticky header uses this same responsive height, including its border. */
+  height: calc(100vh - var(--site-header-height));
+  height: calc(100dvh - var(--site-header-height));
+  min-height: 0;
+  border: 0; border-radius: 0; overflow: clip;
   touch-action: pan-y pinch-zoom; background: #f8e8d8;
 }
+@media (width < 768px) {
+  .hero-carousel { height: 75vh; height: 75dvh; }
+}
 .hero-carousel[data-backward="true"] { --entry: -100%; }
-.hero-carousel > .grid { width: 100%; grid-template-columns: minmax(0, 1fr); }
-.hero-panel { grid-area: 1 / 1; min-width: 0; width: 100%; visibility: hidden; }
+.hero-carousel > .grid { width: 100%; height: 100%; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.hero-panel { grid-area: 1 / 1; min-width: 0; min-height: 0; width: 100%; height: 100%; visibility: hidden; }
 .hero-panel[data-state="active"] { visibility: visible; }
 @media (prefers-reduced-motion: no-preference) {
   .hero-carousel:has([data-state="leaving"]) [data-state="active"] { animation: hero-enter var(--glide); }
@@ -25,13 +32,6 @@
   border: 0; border-radius: 0; box-shadow: none;
 }
 .hero-carousel .hero::after { content: none; }
-@media (width < 48rem) {
-  .hero-carousel > .grid {
-    height: 80vh;
-    height: 80dvh;
-    grid-template-rows: minmax(0, 1fr);
-  }
-}
 .hero-carousel .hero-image {
   inset: 0; width: 100%; max-width: 100%; height: 100%;
   object-fit: cover; object-position: center top; mask-image: none;
@@ -76,7 +76,6 @@
 .hero-dots button::after { content: ""; width: 35%; aspect-ratio: 1; border-radius: 50%; background: #fff; }
 .hero-dots button[aria-current="true"]::after { background: #333e16; }
 @media (min-width: 48rem) {
-  .hero-carousel .hero { aspect-ratio: 16 / 9; }
   .hero-carousel .hero-content { inset: 10% auto auto 0; width: 53%; padding: 4% 5%; background: none; text-align: left; }
   .hero-carousel .hero-image { object-position: center 15%; }
   .hero-carousel .hero-title { font-size: clamp(2.5rem, 6vw, 7rem); }
@@ -85,7 +84,10 @@
   .hero-carousel .hero[data-layout="reverse"] .hero-content { inset-inline: auto 0; }
   .hero-carousel .hero[data-layout="portrait"] .hero-image { object-position: center 14%; }
 }
-@media (min-width: 80rem) { .hero-carousel .hero { aspect-ratio: 2 / 1; } }
+/* Keep the subject of the landscape artwork visible in tall tablet viewports. */
+@media (min-width: 48rem) and (max-aspect-ratio: 1 / 1) {
+  .hero-carousel .hero:not([data-layout="portrait"]) .hero-image { object-position: 75% 15%; }
+}
 
 /* All campaign banners use only a product label, with no copy panel or CTA. */
 .hero-carousel .hero-product-link { position: absolute; inset: 0; z-index: 1; }

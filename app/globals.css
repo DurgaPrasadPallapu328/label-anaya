@@ -183,7 +183,6 @@ body:has(dialog[open]) { overflow: hidden; }
   .brand { gap: 10px; }
   .brand-image { height: 54px; }
   .brand-name { font-size: clamp(28px, 2vw, 32px); }
-  .desktop-navigation { position: absolute; left: 49%; transform: translateX(-50%); gap: clamp(46px, 6vw, 116px); font-size: clamp(20px, 1.55vw, 29px); }
   .home-link { padding: 9px 8px 7px; border-bottom: 3px solid currentColor; line-height: 1.1; }
   .header-actions { gap: clamp(20px, 3.2vw, 60px); }
   .icon-button > svg { width: clamp(26px, 2.1vw, 38px); height: clamp(26px, 2.1vw, 38px); }
@@ -330,11 +329,6 @@ body:has(dialog[open]) { overflow: hidden; }
   .cart-remove-tooltip { display: block; }
 }
 
-/* Reserve space for all four header actions without overlapping the brand. */
-@media (max-width: 1023px) {
-  .site-header .brand { position: static; left: auto; transform: none; flex: 1; min-width: 0; }
-}
-
 /* Keep header dropdowns above ordinary content; native dialogs stay in the top layer. */
 .site-header { z-index: 40; overflow: visible; }
 .header-inner, .desktop-navigation { overflow: visible; }
@@ -399,23 +393,46 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow: hidden; }
   .shop-layout:has(> .shop-all-heading) { padding-top: 24px; }
 }
 
-/* Category navigation shares the backend records with search and the mobile menu. */
-.site-header .desktop-navigation { display: none; position: static; transform: none; }
+/* One shared header: mobile drawer, single-row tablet/laptop/desktop. */
+.site-header .desktop-navigation { display: none; min-width: 0; }
 .site-header .mobile-navigation-trigger { display: block; }
-.site-header .brand { position: static; left: auto; transform: none; min-width: 0; flex: 1; }
+.site-header .brand { min-width: 0; flex: 1; }
 .site-header .header-actions { gap: clamp(0rem, 1vw, 1rem); flex-shrink: 0; }
+@media (max-width: 359px) {
+  .site-header .header-actions { gap: 0; }
+}
 .desktop-navigation .nav-link { white-space: nowrap; padding: .65rem .25rem; border-bottom: .15rem solid transparent; }
 .desktop-navigation .nav-link:hover { color: #454f20; }
 .desktop-navigation .nav-link[aria-current="page"] { border-bottom-color: currentColor; }
 .mobile-menu .drawer-link[aria-current="page"] { color: #454f20; text-decoration: underline; text-underline-offset: .3em; }
-@media (min-width: 90rem) {
-  .site-header .header-inner { width: 96%; gap: 2%; }
+@media (min-width: 768px) {
+  .site-header .header-inner {
+    display: flex; width: calc(100% - 16px); gap: clamp(.25rem, .6vw, .5rem);
+  }
   .site-header .mobile-navigation-trigger { display: none; }
+  .site-header .brand { flex: 0 0 auto; }
+  .site-header .header-actions { gap: 0; }
+  .site-header .desktop-navigation {
+    display: flex; flex: 1; flex-wrap: nowrap;
+    justify-content: center; align-items: center;
+    gap: clamp(.25rem, .6vw, .5rem); font-size: 1rem;
+  }
+  .desktop-navigation .nav-link { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (min-width: 1024px) {
+  :root { --site-header-height: 72px; }
+  .site-header .header-inner { display: flex; width: 96%; gap: 2%; }
+  .site-header .desktop-navigation {
+    flex: 1; gap: clamp(.35rem, .8vw, 1rem); font-size: 1rem;
+  }
+  .site-header .header-actions { gap: clamp(0rem, .6vw, .75rem); }
+}
+@media (min-width: 1440px) {
   .site-header .brand { flex: 0 1 14%; }
   .site-header .desktop-navigation {
-    display: flex; flex: 1; justify-content: center;
     gap: clamp(.5rem, 1.2vw, 1.5rem); font-size: clamp(1rem, 1.15vw, 1.5rem);
   }
+  .site-header .header-actions { gap: clamp(0rem, 1vw, 1rem); }
 }
 
 /* Shared outer listing width; card gaps and column breakpoints stay unchanged. */

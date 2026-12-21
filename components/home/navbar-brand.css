@@ -139,9 +139,17 @@
   from { filter: drop-shadow(0 0 0 rgb(158 111 40 / 0%)); }
   to { filter: drop-shadow(0 1px 1px rgb(158 111 40 / 18%)); }
 }
+@media (max-width: 359px) {
+  [data-navbar-brand] { --anaya-brand-width: 96px; --anaya-logo-height: 32px; }
+  [data-navbar-brand] .anaya-navbar-word { font-size: 22px; }
+}
 @media (min-width: 640px) {
   [data-navbar-brand] { --anaya-brand-width: 136px; --anaya-brand-height: 50px; --anaya-logo-height: 43px; }
   [data-navbar-brand] .anaya-navbar-word { font-size: 31px; padding-top: 10px; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  [data-navbar-brand] { --anaya-brand-width: 105px; --anaya-brand-height: 42px; --anaya-logo-height: 35px; }
+  [data-navbar-brand] .anaya-navbar-word { font-size: 25px; padding-top: 8px; }
 }
 @media (min-width: 1024px) {
   [data-navbar-brand] { --anaya-brand-width: 164px; --anaya-brand-height: 60px; --anaya-logo-height: 52px; }

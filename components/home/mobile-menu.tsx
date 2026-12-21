@@ -18,10 +18,11 @@ export function MobileMenu() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const desktop = window.matchMedia("(min-width: 90rem)");
-    const closeOnDesktop = () => { if (desktop.matches) dialog.current?.close(); };
-    desktop.addEventListener("change", closeOnDesktop);
-    return () => desktop.removeEventListener("change", closeOnDesktop);
+    const fullNavigation = window.matchMedia("(min-width: 768px)");
+    // Native close releases the top layer, backdrop and CSS scroll lock together.
+    const closeOnFullNavigation = () => { if (fullNavigation.matches) dialog.current?.close(); };
+    fullNavigation.addEventListener("change", closeOnFullNavigation);
+    return () => fullNavigation.removeEventListener("change", closeOnFullNavigation);
   }, []);
 
   return (

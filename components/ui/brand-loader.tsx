@@ -5,7 +5,7 @@ import "./brand-loader.css";
 
 export function BrandLoader({ startup = false }: { startup?: boolean }) {
   return (
-    <div className={`anaya-loading-screen${startup ? " anaya-loading-startup" : ""}`}
+    <div data-label-anaya-loader="fullscreen" className={`anaya-loading-screen${startup ? " anaya-loading-startup" : ""}`}
       role="status" aria-live="polite" aria-label="Loading Label Anaya">
       <div className="anaya-loading-stage">
         <div className="anaya-loading-halo" aria-hidden="true" />
