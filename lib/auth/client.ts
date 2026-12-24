@@ -1,4 +1,4 @@
-import type { AuthAction, AuthFields, Customer, FieldErrors } from "./types";
+import type { AuthAction, AuthFields, Customer, FieldErrors, ProfilePatch } from "./types";
 
 export class AuthError extends Error {
   constructor(message: string, public status: number, public fields: FieldErrors = {}, public retryAfter = 60) { super(message); }
@@ -7,14 +7,21 @@ export class AuthError extends Error {
 type AuthResult = { user?: Customer; verification?: string; emailVerified?: boolean; message?: string };
 let queue: Promise<unknown> = Promise.resolve();
 
-export async function authRequest(action: AuthAction, data?: AuthFields): Promise<AuthResult> {
-  const perform = () => performRequest(action, data);
+async function withCustomerAuthLock<T>(perform: () => Promise<T>): Promise<T> {
   // Cookies are shared by tabs. Serialize reads and mutations until Set-Cookie has
   // been applied, so an old /me 401 cannot clear a more recent login cookie.
   if (typeof navigator !== "undefined" && navigator.locks) return await navigator.locks.request("label-anaya:customer-auth", perform);
   const result = queue.then(perform, perform);
   queue = result.catch(() => {});
   return result;
+}
+
+export async function authRequest(action: AuthAction, data?: AuthFields): Promise<AuthResult> {
+  return withCustomerAuthLock(() => performRequest(action, data));
+}
+
+export async function profileRequest(data: ProfilePatch): Promise<{ user: Customer }> {
+  return withCustomerAuthLock(() => performProfileRequest(data));
 }
 
 async function performRequest(action: AuthAction, data?: AuthFields): Promise<AuthResult> {
@@ -33,4 +40,20 @@ async function performRequest(action: AuthAction, data?: AuthFields): Promise<Au
     throw new AuthError(payload.error || "Unable to complete this request. Please try again.", response.status, payload.fields, Number(response.headers.get("retry-after")) || 60);
   }
   return payload;
+}
+
+async function performProfileRequest(data: ProfilePatch): Promise<{ user: Customer }> {
+  let response: Response;
+  try {
+    response = await fetch("/api/users/profile", {
+      method: "PATCH", credentials: "same-origin", cache: "no-store", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(95_000),
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+    });
+  } catch { throw new AuthError("Unable to reach the account service. Check your connection and try again.", 0); }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 401) window.dispatchEvent(new Event("label-anaya:session-expired"));
+    throw new AuthError(payload.error || "Unable to complete this request. Please try again.", response.status, payload.fields, Number(response.headers.get("retry-after")) || 60);
+  }
+  return { user: payload.user };
 }

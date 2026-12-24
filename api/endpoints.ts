@@ -19,3 +19,8 @@ export function getAuthApiBaseUrl() {
   const configured = process.env.AUTH_API_BASE_URL?.trim();
   return configured ? apiBase(configured) + "/api/auth" : API.auth;
 }
+
+export function getUsersApiBaseUrl() {
+  const configured = process.env.AUTH_API_BASE_URL?.trim();
+  return configured ? apiBase(configured) + "/api/users" : apiBase(process.env.NEXT_PUBLIC_API_BASE_URL) + "/api/users";
+}

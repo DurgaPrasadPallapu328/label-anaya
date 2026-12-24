@@ -64,14 +64,24 @@ async function intercept(event) {
   if (['change-password', 'reset-password'].includes(action)) { signedIn = false; return respond(event, { message: 'Password updated.' }); }
   throw new Error(`Unexpected auth action: ${action}`);
 }
+async function interceptProfile(event) {
+  const body = event.request.postData ? JSON.parse(event.request.postData) : {};
+  requests.push({ action: 'profile', method: event.request.method, body });
+  mutationCount++;
+  if (!signedIn) return respond(event, { error: 'Please sign in again.' }, 401);
+  if ('firstName' in body) user.firstName = body.firstName;
+  if ('lastName' in body) user.lastName = body.lastName;
+  if ('phone' in body) user.phone = body.phone;
+  return respond(event, { user });
+}
 let routeUnderTest = '';
 browser.on('Runtime.exceptionThrown', event => {
   const message = `${routeUnderTest}: ${event.exceptionDetails.exception?.description || event.exceptionDetails.text}`;
   report.errors.push(message); console.log('Browser exception:', message);
 });
-await browser.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/auth/*' }, { urlPattern: '*res.cloudinary.com*' }] });
+await browser.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/auth/*' }, { urlPattern: '*/api/users/profile*' }, { urlPattern: '*res.cloudinary.com*' }] });
 browser.on('Fetch.requestPaused', event => {
-  const job = event.request.url.includes('/api/auth/') ? intercept(event) : browser.send('Fetch.fulfillRequest', { requestId: event.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'image/svg+xml' }], body: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="100%" height="100%" fill="#eae8d5"/></svg>').toString('base64') });
+  const job = event.request.url.includes('/api/users/profile') ? interceptProfile(event) : event.request.url.includes('/api/auth/') ? intercept(event) : browser.send('Fetch.fulfillRequest', { requestId: event.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'image/svg+xml' }], body: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="100%" height="100%" fill="#eae8d5"/></svg>').toString('base64') });
   job.catch(error => report.errors.push(error.message));
 });
 async function navigate(route) {
@@ -165,6 +175,9 @@ try {
   await navigate('/account');
   await wait('location.pathname === "/login"');
   await check('new URL(location.href).searchParams.get("returnTo") === "/account"', 'guest account navigation is protected');
+  await navigate('/account/profile');
+  await wait('location.pathname === "/login"');
+  await check('new URL(location.href).searchParams.get("returnTo") === "/account/profile"', 'guest profile navigation is protected');
   for (const route of ['/login', '/register', '/forgot-password', '/reset-password?token=' + 'a'.repeat(64), '/verify-email?token=' + 'a'.repeat(64)]) {
     await navigate(route);
     await passwordControls();
@@ -246,7 +259,22 @@ try {
   await navigate('/login?returnTo=https://evil.invalid'); await fill({ email: user.email, password: 'test password12' }); await submit();
   await wait('location.pathname === "/account" && !!document.querySelector(".auth-account-details")');
   report.checks.push('successful sign-in rejects an external return path');
-  for (const route of ['/account', '/account/change-password']) {
+  await check(`!!document.querySelector('a[href="/account/profile"]')`, 'signed-in account offers edit profile');
+  await navigate('/account/profile');
+  await wait('!!document.querySelector(".auth-form")');
+  await check(`document.querySelector('[name=firstName]').value === ${JSON.stringify(user.firstName)} && document.querySelector('[name=lastName]').value === ${JSON.stringify(user.lastName || '')} && document.querySelector('[name=phone]').value === ${JSON.stringify(user.phone || '')}`, 'profile form prefills the signed-in customer');
+  await check(`document.querySelector('#main-content').textContent.includes(${JSON.stringify(user.email)}) && !document.querySelector('[name=email]')`, 'profile email stays visible and read-only');
+  const profileBefore = requests.filter(request => request.action === 'profile').length;
+  await submit(); await wait(text('No changes to save'));
+  assert.equal(requests.filter(request => request.action === 'profile').length, profileBefore, 'unchanged profile does not PATCH');
+  await fill({ firstName: 'Anu' }); await submit();
+  await wait('location.pathname === "/account" && !!document.querySelector(".auth-account-details")');
+  const saved = requests.filter(request => request.action === 'profile').at(-1);
+  assert.deepEqual(saved.body, { firstName: 'Anu' });
+  await check(`document.querySelector('#main-content').textContent.includes('Anu')`, 'profile save returns to My Account with the new name');
+  await check(`document.body.textContent.includes('Hello, Anu')`, 'profile save refreshes the customer greeting');
+  report.checks.push('unverified customers can edit profile details');
+  for (const route of ['/account', '/account/change-password', '/account/profile']) {
     await navigate(route);
     await passwordControls();
     if (route.endsWith('change-password')) await check(`!!document.querySelector('[name=newPassword]').closest('.auth-field').querySelector('.auth-help')`, 'change password: password requirements remain visible');

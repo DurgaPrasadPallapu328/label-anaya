@@ -61,6 +61,22 @@ test('a runtime auth backend overrides a catalog-only public backend without cha
   }
 });
 
+test('a runtime auth backend also overrides the users API origin without changing catalog URLs', () => {
+  const previous = process.env.AUTH_API_BASE_URL;
+  try {
+    process.env.NEXT_PUBLIC_API_BASE_URL = 'https://catalog-only.example.invalid';
+    for (const file of ['../api/endpoints.ts']) delete require.cache[require.resolve(file)];
+    const { getUsersApiBaseUrl, API } = require('../api/endpoints.ts');
+    process.env.AUTH_API_BASE_URL = 'http://localhost:5000';
+    assert.equal(getUsersApiBaseUrl(), 'http://localhost:5000/api/users');
+    assert.equal(API.products, 'https://catalog-only.example.invalid/api/products');
+  } finally {
+    if (previous === undefined) delete process.env.AUTH_API_BASE_URL;
+    else process.env.AUTH_API_BASE_URL = previous;
+    delete process.env.NEXT_PUBLIC_API_BASE_URL;
+  }
+});
+
 test('the checkout environment template sends registration to the local auth-capable backend', async () => {
   // This reproduces the incident: a healthy catalog-only remote origin returned
   // Express 404, while the auth-capable backend was running on localhost:5000.

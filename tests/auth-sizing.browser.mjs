@@ -8,18 +8,20 @@ const origin = process.env.AUTH_TEST_ORIGIN || 'http://localhost:3010';
 const phase = process.env.AUTH_SIZING_PHASE === 'before' ? 'before' : 'after';
 const output = `coverage/auth-sizing/${phase}`;
 const dimensions = [[320,568],[360,800],[390,844],[440,956],[768,1024],[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080],[2560,1440]];
-const allRoutes = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email', '/account', '/account/change-password'];
+const allRoutes = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email', '/account', '/account/change-password', '/account/profile'];
 const routes = process.argv.includes('--login-only') ? ['/login'] : allRoutes;
 const browser = await launchBrowser({ nativeZoom: true });
 const report = { dimensions, layouts: [], accessibility: [], failures: [], errors: [] };
 const customer = { id: 'layout-fixture', userCode: 'TEST001', firstName: 'Test', lastName: 'Customer', email: 'layout@example.invalid', phone: null, role: 'customer', status: 'active', emailVerified: false };
 let protectedPage = false;
 browser.on('Runtime.exceptionThrown', event => report.errors.push(event.exceptionDetails.exception?.description || event.exceptionDetails.text));
-await browser.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/auth/*' }] });
+await browser.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/auth/*' }, { urlPattern: '*/api/users/profile*' }] });
 browser.on('Fetch.requestPaused', event => {
-  const me = new URL(event.request.url).pathname.endsWith('/me');
-  const payload = me && protectedPage ? { user: customer } : { error: 'Fixture: please check your details.' };
-  browser.send('Fetch.fulfillRequest', { requestId: event.requestId, responseCode: me && protectedPage ? 200 : me ? 401 : 400,
+  const path = new URL(event.request.url).pathname;
+  const me = path.endsWith('/me');
+  const profile = path.endsWith('/api/users/profile');
+  const payload = (me || profile) && protectedPage ? { user: customer } : { error: 'Fixture: please check your details.' };
+  browser.send('Fetch.fulfillRequest', { requestId: event.requestId, responseCode: (me || profile) && protectedPage ? 200 : me ? 401 : 400,
     responseHeaders: [{ name: 'Content-Type', value: 'application/json' }, { name: 'Cache-Control', value: 'no-store' }],
     body: Buffer.from(JSON.stringify(payload)).toString('base64'),
   }).catch(error => report.errors.push(error.message));
@@ -31,7 +33,7 @@ async function navigate(route) {
   const token = ['/reset-password', '/verify-email'].includes(route) ? '?token=' + 'a'.repeat(64) : '';
   await browser.send('Page.navigate', { url: origin + route + token });
   await browser.waitFor(`performance.timeOrigin !== ${previous} && document.readyState === 'complete' && !!document.querySelector('.auth-card') && !document.querySelector('.anaya-loading-screen') && !document.querySelector('[aria-label="Checking account"]')`);
-  if (route.includes('password') || route === '/verify-email') await browser.waitFor('!!document.querySelector(".auth-form")');
+  if (route.includes('password') || route === '/verify-email' || route === '/account/profile') await browser.waitFor('!!document.querySelector(".auth-form")');
 }
 
 function geometry() {

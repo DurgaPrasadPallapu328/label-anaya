@@ -10,7 +10,7 @@ Related repositories:
 - `label-anaya-admin` — Administrative dashboard.
 - `label-anaya-backend` — Shared backend services.
 
-The storefront reads health, categories and products and integrates all nine customer authentication APIs from the shared staging or local backend. Checkout remains a preview.
+The storefront reads health, categories and products and integrates all nine customer authentication APIs plus profile updates from the shared staging or local backend. Checkout remains a preview.
 
 ## 2. Tech Stack
 
@@ -33,8 +33,9 @@ app/                    # Routes, layouts, loading fallback, metadata, global st
   products/[slug]/      # Shared product details template
   cart/, wishlist/      # Local shopping pages
   (auth)/, login/       # Registration, sign-in, recovery and email verification
-  account/              # Protected customer details and password change
+  account/              # Protected customer details, profile editing and password change
   api/auth/[action]/    # Allowlisted same-origin authentication proxy
+  api/users/profile/    # Same-origin profile update proxy
   checkout/             # Authenticated Buy Now checkout preview
 components/
   auth/                 # Accessible forms, session provider, navigation and account UI
@@ -75,6 +76,7 @@ Catalog reads use the configured backend. Cart and wishlist persistence remain l
 | `/login` | Customer sign-in, safe return path, recovery/register links | Backend |
 | `/register` | Registration, local confirmation, verification delivery status | Backend |
 | `/account` | Protected read-only profile, verification reminder/resend, logout | Backend |
+| `/account/profile` | Protected name and phone editing; email stays read-only | Backend |
 | `/account/change-password` | Current/new password validation; signs out after success | Backend |
 | `/forgot-password` | Generic recovery confirmation without account disclosure | Backend |
 | `/reset-password?token=...` | Explicit password reset, 15-minute single-use links | Backend |
@@ -93,9 +95,9 @@ Category pages validate navigation slugs against the backend. Collections withou
 
 **Wishlist — working locally.** Product-card hearts toggle saved products; the wishlist page shows their count, allows removal, and provides an Explore Collection link when empty. No account is required.
 
-**Customer authentication & checkout.** All seven authentication/account pages share a centered, fluid shell capped at `32rem`, with viewport-aware padding, consistent typography, responsive controls, inline errors and announced status (see the authentication sizing standard below). Existing brand colors, autocomplete and visible focus are preserved. Password fields have inset eye/eye-off icons with accessible Show/Hide labels, pressed state, keyboard activation and `2.75rem` touch targets. Login places Forgot password? below the password field, aligned right, and omits persistent password instructions. Registration, change password and reset password retain their guidance; validation rules are unchanged. Desktop and mobile account controls show the customer greeting, My Account, Change Password and Logout. Session restoration finishes before presenting guest/account state. Account and checkout content stays behind the session check; customer data comes only from protected APIs. Unverified customers may sign in and resend verification from My Account, with a 60-second cooldown. Returning to the tab refreshes verification/session state. Failed logout reports uncertain revocation and retains local state; password changes/resets require a new sign-in. Email-link tokens stay in memory, are removed from the URL and require an explicit button; render/prefetch never consumes them. Refreshing a scrubbed link page requires reopening the email. Password recovery gives the same public confirmation regardless of account existence.
+**Customer authentication & checkout.** All eight authentication/account pages share a centered, fluid shell capped at `32rem`, with viewport-aware padding, consistent typography, responsive controls, inline errors and announced status (see the authentication sizing standard below). Existing brand colors, autocomplete and visible focus are preserved. Password fields have inset eye/eye-off icons with accessible Show/Hide labels, pressed state, keyboard activation and `2.75rem` touch targets. Login places Forgot password? below the password field, aligned right, and omits persistent password instructions. Registration, change password and reset password retain their guidance; validation rules are unchanged. Desktop and mobile account controls show the customer greeting, My Account, Change Password and Logout. Session restoration finishes before presenting guest/account state. Account and checkout content stays behind the session check; customer data comes only from protected APIs. Unverified customers may sign in and resend verification from My Account, with a 60-second cooldown. Returning to the tab refreshes verification/session state. Failed logout reports uncertain revocation and retains local state; password changes/resets require a new sign-in. Email-link tokens stay in memory, are removed from the URL and require an explicit button; render/prefetch never consumes them. Refreshing a scrubbed link page requires reopening the email. Password recovery gives the same public confirmation regardless of account existence.
 
-Buy Now validates size/quantity and retains its existing isolated selection, then opens real sign-in with `/checkout` as the return path. The checkout preview still shows the selected item/total and clears only that selection on demo completion, leaving bag and wishlist unchanged. No orders, payments, addresses, edit profile, Google login or remember-me are implemented. Cart checkout remains disabled.
+Buy Now validates size/quantity and retains its existing isolated selection, then opens real sign-in with `/checkout` as the return path. The checkout preview still shows the selected item/total and clears only that selection on demo completion, leaving bag and wishlist unchanged. Signed-in customers can edit first name, last name and phone at `/account/profile`. The browser calls same-origin `PATCH /api/users/profile`, which forwards only those fields with the HttpOnly session cookie. Email, customer code and verification stay read-only. No orders, payments, addresses, Google login or remember-me are implemented. Cart checkout remains disabled.
 
 <a id="responsive-layout-sticky-navigation-product-gallery-and-cart-animation"></a>
 
@@ -236,6 +238,8 @@ Cart and wishlist survive reloads and synchronize same-origin tabs through stora
 
 **Backend contract** GET /api/categories and GET /api/products return `{ data: [...] }`. The category page matches slugs against categories. Details use the product?s own category fields. Search requests mapped products from the same-origin /api/products route when opened. Navbar category links stay local.
 
+**Profile API:** The browser calls same-origin `PATCH /api/users/profile`. The proxy reads the HttpOnly session cookie, forwards only `firstName`, `lastName` and `phone` to the backend, and returns the sanitized user. Email and identifiers cannot be changed here.
+
 **Authentication API:** The browser calls only the same-origin `/api/auth/[action]` route. Its explicit method/path allowlist forwards `POST login`, `POST register`, `GET me`, `POST logout`, `PATCH change-password`, `POST forgot-password`, `POST reset-password`, `POST verify-email`, and `POST send-verification-email` to the backend `/api/auth` base. Only supported request fields and safe response fields pass through. Protected calls attach the cookie bearer server-side. Mutations require an exact same-origin Origin header. Arbitrary URLs, client cookies and client IP headers are never forwarded. Auth responses disable caching, preserve upstream HTTP status and handle empty 204 responses. Protected 401s clear stale cookies; network failures remain distinct from sign-out. Passwords and link tokens never enter browser storage or application logs. A site-wide no-referrer policy protects email links.
 
 Authentication requests use an origin-wide Web Lock through response handling so stale responses cannot overwrite newer cookies. Concurrent session checks in a tab share the pending request. BroadcastChannel invalidates stale customer reads on session changes; notifications received during a pending read coalesce into one fresh check after that read finishes. Browsers without Web Locks use a per-tab queue, so concurrent auth across tabs is not serialized there. The upstream/browser timeouts are 90/95 seconds for cold starts; concurrent auth actions can wait behind a slow session check.
@@ -312,7 +316,7 @@ the isolated browser profile; the normal browser profile is untouched. Geometry,
 screenshots and JSON results are written to ignored `coverage/auth-sizing/after/`.
 Physical keyboards and Safari/Firefox remain separate device checks.
 
-Manual acceptance: on mobile/desktop, use an owner-approved customer to sign in, refresh `/account`, check navbar/mobile greetings, return after verification in another tab, resend after cooldown, log out, test protected navigation, change password and sign in again. Open fresh/expired/reused recovery and verification links directly. Confirm bag/wishlist and Buy Now selections survive sign-in, checkout remains a preview, and link tokens stay absent from the URL after submission. Verify Safari/Firefox, real mobile keyboards and deployed HTTPS cookies separately. Live registration and email delivery are left to the owner.
+Manual acceptance: on mobile/desktop, use an owner-approved customer to sign in, refresh `/account`, open `/account/profile`, save a name or phone change, check navbar/mobile greetings, return after verification in another tab, resend after cooldown, log out, test protected navigation, change password and sign in again. Open fresh/expired/reused recovery and verification links directly. Confirm bag/wishlist and Buy Now selections survive sign-in, checkout remains a preview, and link tokens stay absent from the URL after submission. Verify Safari/Firefox, real mobile keyboards and deployed HTTPS cookies separately. Live registration and email delivery are left to the owner.
 
 ### Hosting and verification
 
@@ -391,6 +395,7 @@ Optional **`NEXT_PUBLIC_WHATSAPP_NUMBER`**, in ignored `.env` or the hosting bui
 - [x] Backend product gallery, purchase controls and local cart.
 - [x] Branded loaders, cart delivery animation, and external social/support link UI.
 - [x] All seven customer authentication/account pages, nine existing auth APIs, HttpOnly sessions, verification, recovery and real-session Buy Now gating.
+- [x] Signed-in profile editing at `/account/profile` through same-origin `PATCH /api/users/profile`.
 
 **Partially Completed**
 

@@ -18,7 +18,7 @@ export function sessionCookieName(production = process.env.NODE_ENV === "product
   return production ? "__Host-label-anaya-session" : "label-anaya-session";
 }
 
-function sameOrigin(request: Request) {
+export function sameOrigin(request: Request) {
   try {
     const url = new URL(request.url);
     const host = request.headers.get("host");
@@ -31,7 +31,7 @@ function sameOrigin(request: Request) {
   } catch { return false; }
 }
 
-function safeCustomer(value: unknown): Customer | null {
+export function safeCustomer(value: unknown): Customer | null {
   if (!value || typeof value !== "object") return null;
   const row = value as Record<string, unknown>;
   const strings = ["id", "userCode", "firstName", "email", "role", "status"] as const;
