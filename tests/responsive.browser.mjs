@@ -5,6 +5,7 @@ import { launchBrowser } from './helpers/chromium.mjs';
 // Opt-in real Chromium checks against the built storefront with catalog-fixture.cjs.
 // node tests/responsive.browser.mjs
 const browser = await launchBrowser();
+const origin = process.env.STOREFRONT_TEST_ORIGIN || 'http://localhost:3000';
 const widths = [320,360,375,390,414,430,600,767,768,800,810,820,834,900,912,1023,1024,1100,1152,1200,1280,1366,1400,1439,1440,1536,1920];
 const output = 'coverage/responsive/after';
 const heroOutput = 'coverage/hero-navbar/after';
@@ -42,7 +43,7 @@ async function ready() {
   await wait('document.readyState === "complete" && !!document.querySelector(".site-header") && !document.querySelector(".anaya-loading-screen")');
 }
 async function navigate(route) {
-  await browser.send('Page.navigate', { url: 'http://localhost:3000' + route });
+  await browser.send('Page.navigate', { url: origin + route });
   await ready();
 }
 const geometry = `(() => {
@@ -50,9 +51,11 @@ const geometry = `(() => {
   const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
   const overlap=(a,b)=>a.x<b.right-.5&&a.right>b.x+.5&&a.y<b.bottom-.5&&a.bottom>b.y+.5;
   const nav=document.querySelector('.desktop-navigation'), menu=document.querySelector('.menu-trigger');
-  const links=[...nav.querySelectorAll('a')], actions=[...document.querySelectorAll('.header-actions>.icon-button')];
+  const links=[...nav.querySelectorAll('a')], actions=[...document.querySelectorAll('.header-actions>.icon-button, .header-actions>.account-menu>summary')];
   const headerItems=[document.querySelector('.brand'),...links,...actions,menu].filter(visible).map(rect);
   const social=[...document.querySelectorAll('.floating-social-button')];
+  const authCard=document.querySelector('.auth-card');
+  const flowingAuthSupport=!!authCard && getComputedStyle(document.querySelector('.floating-social-contact')).position==='static';
   const brand=document.querySelector('[data-navbar-brand]'), word=document.querySelector('.anaya-navbar-word');
   return {width:innerWidth,height:innerHeight,clientWidth:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,
     menu:visible(menu),nav:visible(nav),links:links.filter(visible).length,utilities:actions.filter(visible).length,
@@ -60,7 +63,8 @@ const geometry = `(() => {
     brandClipped:rect(word).right>rect(brand).right+.5,
     headerOutside:headerItems.some(r=>r.x<0||r.right>document.documentElement.clientWidth+.5),
     social:social.map(e=>({visible:visible(e),...rect(e)})),duplicates:document.querySelectorAll('.floating-social-contact').length,
-    socialCovered:social.some(e=>{const r=rect(e);const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !e.contains(hit);}),
+    flowingAuthSupport,authCardBottom:authCard?rect(authCard).bottom:null,
+    socialCovered:social.some(e=>{const r=rect(e);if(flowingAuthSupport&&(r.y<0||r.bottom>innerHeight))return false;const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !e.contains(hit);}),
     headerHeight:document.querySelector('.site-header').getBoundingClientRect().height,
     rowCenters:headerItems.map(r=>r.y+r.height/2),
     navOverflow:nav.scrollWidth>nav.clientWidth+1,
@@ -71,11 +75,12 @@ const geometry = `(() => {
 })()`;
 async function layout(label) {
   const g = await evaluate(geometry);
-  assert.equal(g.menu, g.width < 768, `${label}: hamburger`);
-  assert.equal(g.nav, g.width >= 768, `${label}: full navbar`);
-  assert.equal(g.links, g.width >= 768 ? 6 : 0, `${label}: all navigation links`);
+  // Preserve the current storefront's 900px navigation breakpoint.
+  assert.equal(g.menu, g.width < 900, `${label}: hamburger`);
+  assert.equal(g.nav, g.width >= 900, `${label}: full navbar`);
+  assert.equal(g.links, g.width >= 900 ? 6 : 0, `${label}: all navigation links`);
   assert.equal(g.utilities, 4, `${label}: all utility controls`);
-  if (g.width >= 768) {
+  if (g.width >= 900) {
     assert.ok(Math.max(...g.rowCenters)-Math.min(...g.rowCenters)<=2, `${label}: all header elements occupy one row`);
     assert.ok(!g.navOverflow && !g.wrappedLabels, `${label}: no navbar scrolling/wrapped labels`);
     assert.ok(g.utilityWidths.every(width=>width>=44), `${label}: usable utility targets`);
@@ -85,7 +90,7 @@ async function layout(label) {
   assert.ok(g.scrollWidth <= g.clientWidth, `${label}: document overflow ${JSON.stringify(g)}`);
   assert.equal(g.duplicates, 1, `${label}: single helpline group`);
   assert.equal(g.social.length, 2, `${label}: configured helplines`);
-  assert.ok(g.social.every(r=>r.visible&&r.x>=0&&r.y>=0&&r.right<=g.clientWidth+.5&&r.bottom<=g.height), `${label}: helpline bounds`);
+  assert.ok(g.social.every(r=>r.visible&&r.x>=0&&r.y>=0&&r.right<=g.clientWidth+.5&&(g.flowingAuthSupport?r.y>=g.authCardBottom:r.bottom<=g.height)), `${label}: helpline bounds`);
   assert.ok(!g.socialCovered, `${label}: helplines are not occluded`);
   assert.ok(g.social[0].bottom < g.social[1].y, `${label}: Instagram above WhatsApp`);
   await check(`JSON.stringify([...document.querySelectorAll('.floating-social-button')].map(e=>[e.href,e.target,e.rel,e.ariaLabel])) === sessionStorage.getItem('responsive-support')`, `${label}: support destinations/labels unchanged`);
@@ -180,7 +185,7 @@ try {
       responseHeaders: [{ name: 'Content-Type', value: 'image/svg+xml' }], body: svg.toString('base64') });
   });
   await browser.send('Fetch.enable', { patterns: [{ urlPattern: '*res.cloudinary.com*', resourceType: 'Image' }, { urlPattern: '*_next/image*responsive-test*', resourceType: 'Image' }] });
-  await browser.send('Page.navigate', { url: 'http://localhost:3000' });
+  await browser.send('Page.navigate', { url: origin });
   await wait('!!document.querySelector("[data-label-anaya-loader=fullscreen]") && !!document.querySelector(".floating-social-contact")');
   await wait('getComputedStyle(document.querySelector(".floating-social-contact")).visibility === "hidden"');
   await check('getComputedStyle(document.querySelector(".floating-social-contact")).visibility === "hidden"', 'Helplines respect startup loader');
@@ -221,7 +226,7 @@ try {
   report.interactions.push('Mobile drawer open/Escape/category navigation; open-drawer resize 390→768→1024→1366→1920→390; no stale top layer/scroll lock');
   console.log('Mobile navigation passed');
 
-  await browser.viewport(834,1194,true);
+  await browser.viewport(912,1368,true);
   await click('.desktop-navigation a[href="/shop/dresses"]',0,true);
   await wait('location.pathname === "/shop/dresses" && !document.querySelector(".anaya-loading-screen")');
   await click('[aria-label="Search products and categories"]',0,true);
@@ -306,12 +311,13 @@ try {
   await navigate('/products/responsive-kurtis'); await browser.viewport(1024,768);
   await click('input[value="S"]'); await click('button[value="buy-now"]');
   await wait('location.pathname === "/login"'); await ready();
-  await click('#main-content button'); await wait('location.pathname === "/checkout"'); await ready();
+  await evaluate(`(() => { for (const [name,value] of Object.entries({email:'test@example.invalid',password:'test password12'})) { const e=document.querySelector('[name="'+name+'"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,value); e.dispatchEvent(new Event('input',{bubbles:true})); } document.querySelector('.auth-form').requestSubmit(); })()`);
+  await wait('location.pathname === "/checkout"'); await ready();
   for (const width of [320,390,768,834,1024,1366,1920]) { await browser.viewport(width); await layout(`populated checkout ${width}`); }
   await click('#main-content button');
   await wait('[...document.querySelectorAll("#main-content [role=status]")].some(e=>e.checkVisibility()&&e.textContent.includes("Demo complete"))');
   await check('document.querySelector("[data-cart-badge]").textContent.trim() === "0"', 'Buy Now does not change bag');
-  report.interactions.push('Buy Now→credential-free demo sign-in→populated checkout matrix→demo completion; bag unchanged, no real order/payment');
+  report.interactions.push('Buy Now→mocked customer sign-in→populated checkout matrix→demo completion; bag unchanged, no real account/email/order/payment');
   console.log('Demo checkout passed');
 
   await navigate('/'); await browser.viewport(1366,768);

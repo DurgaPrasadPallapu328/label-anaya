@@ -1,6 +1,6 @@
 import type { ReactNode, SVGProps } from "react";
 
-type IconName = "truck" | "leaf" | "shield" | "tape" | "menu" | "close" | "search" | "bag" | "account" | "chevron" | "arrow" | "minus" | "plus" | "trash";
+type IconName = "truck" | "leaf" | "shield" | "tape" | "menu" | "close" | "search" | "bag" | "account" | "chevron" | "arrow" | "minus" | "plus" | "trash" | "eye" | "eye-off";
 
 export function Icon({ name, ...props }: SVGProps<SVGSVGElement> & { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {
@@ -18,6 +18,8 @@ export function Icon({ name, ...props }: SVGProps<SVGSVGElement> & { name: IconN
     minus: <path d="M5 12h14" />,
     plus: <path d="M5 12h14M12 5v14" />,
     trash: <><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" /></>,
+    eye: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>,
+    "eye-off": <><path d="m3 3 18 18M10 5.2A12 12 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-3 3.9M6.2 6.2A19 19 0 0 0 2 12s3.5 7 10 7a12 12 0 0 0 5.8-1.8M9.9 9.9a3 3 0 0 0 4.2 4.2" /></>,
   };
 
   return (

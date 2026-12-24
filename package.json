@@ -7,7 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:cart": "node --experimental-strip-types --test tests/cart.test.mjs"
+    "test:cart": "node --experimental-strip-types --test tests/cart.test.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:auth": "node --experimental-strip-types --test tests/auth.test.mjs",
+    "test:auth:browser": "node tests/auth.browser.mjs",
+    "test:auth:sizing": "node tests/auth-sizing.browser.mjs",
+    "test:auth:integration": "node tests/auth.integration.mjs",
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "next": "16.4.5",

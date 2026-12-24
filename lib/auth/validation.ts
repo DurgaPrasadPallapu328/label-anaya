@@ -1,0 +1,49 @@
+import type { AuthFields, FieldErrors } from "./types";
+
+const passwordError = "Use 12–128 characters, with at least one non-space character.";
+export function validPassword(value: string) {
+  return value.length >= 12 && value.length <= 128 && !!value.trim();
+}
+
+export function validateAuth(action: string, input: Record<string, unknown>) {
+  const data: AuthFields = {};
+  const errors: FieldErrors = {};
+  const value = (key: string) => typeof input[key] === "string" ? input[key] as string : "";
+  if (["login", "register", "forgot-password"].includes(action)) {
+    data.email = value("email").trim().toLowerCase();
+    if (data.email.length > 254 || !/^[a-z\d.!#$%&'*+\/=?^_`{|}~-]+@[a-z\d](?:[a-z\d-]*[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]*[a-z\d])?)+$/i.test(data.email)) errors.email = "Enter a valid email address.";
+  }
+  if (action === "register") {
+    data.firstName = value("firstName").trim();
+    if (!data.firstName || data.firstName.length > 80) errors.firstName = "Enter a first name of up to 80 characters.";
+    const lastName = value("lastName").trim();
+    if (lastName.length > 80) errors.lastName = "Use up to 80 characters.";
+    if (lastName) data.lastName = lastName;
+    const phone = value("phone").trim();
+    if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) errors.phone = "Use an international number, for example +14155552671.";
+    if (phone) data.phone = phone;
+  }
+  for (const key of action === "change-password" ? ["currentPassword", "newPassword"] : action === "reset-password" ? ["newPassword"] : ["login", "register"].includes(action) ? ["password"] : []) {
+    data[key] = value(key); // Passwords are deliberately never trimmed.
+    if (!validPassword(data[key])) errors[key] = passwordError;
+  }
+  if (["register", "change-password", "reset-password"].includes(action) && "confirmPassword" in input && value("confirmPassword") !== (data.newPassword ?? data.password)) errors.confirmPassword = "Passwords do not match.";
+  if (action === "change-password" && data.currentPassword === data.newPassword) errors.newPassword = "Choose a different new password.";
+  if (["reset-password", "verify-email"].includes(action)) {
+    data.token = value("token");
+    if (!/^[a-f0-9]{64}$/.test(data.token)) errors.token = "This link is missing or invalid. Request a new link.";
+  }
+  return { data, errors };
+}
+
+export function safeReturnTo(value: string | null | undefined): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/account";
+  try {
+    const decoded = decodeURIComponent(value);
+    if (/[\\\u0000-\u0020\u007f]/.test(decoded) || decoded.startsWith("//")) return "/account";
+    const path = new URL(value, "https://store.invalid");
+    if (path.pathname.startsWith("//")) return "/account";
+    if (/^\/(?:api|login|register|forgot-password|reset-password|verify-email)(?:\/|$)/.test(path.pathname)) return "/account";
+    return path.pathname + path.search + path.hash;
+  } catch { return "/account"; }
+}

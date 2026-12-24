@@ -1,2 +1,8 @@
-import { DemoCheckout } from "@/components/shop/demo-checkout";
-export default function Page() { return <><main id="main-content" className="mx-auto max-w-7xl px-4 py-8 sm:px-6"><DemoCheckout login /></main></>; }
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { AuthShell } from "@/components/auth/auth-shell";
+import { AuthForm } from "@/components/auth/auth-form";
+export const metadata: Metadata = { title: "Sign in | Label Anaya", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export default function Page() {
+  return <AuthShell title="Welcome back" description="Sign in to your Label Anaya account."><Suspense fallback={<p role="status">Loading sign in…</p>}><AuthForm action="login" /></Suspense></AuthShell>;
+}

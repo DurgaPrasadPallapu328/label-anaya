@@ -1,0 +1,19 @@
+# Customer authentication implementation plan
+
+**Goal:** Implement the seven customer pages and nine existing backend APIs in the storefront on Durga_staging.
+**Architecture:** Same-origin allowlisted route handlers hold the upstream bearer token in a host-only HttpOnly cookie. A shared client session restores through /me before showing account state. Shared forms use existing brand tokens and fluid single-column layouts.
+**Spec:** C:/Users/durga/Downloads/frontend-auth-prompt.md and the user's mandatory requirements.
+**Workflow:** Superpowers writing-plans, executing-plans, test-driven-development, requesting-code-review, verification-before-completion. The user explicitly requested immediate implementation without approval pauses, commits, pushes, or deployment; those instructions override skill defaults.
+
+- [x] Test and implement validation, safe return paths, and the nine-route authentication proxy. Files: lib/auth/*, app/api/auth/[action]/route.ts, api/endpoints.ts, tests/auth.test.mjs.
+- [x] Implement session restoration and login/register, then account/logout/change-password, then recovery/link pages. Files: components/auth/*, app/(auth)/*, app/account/*, app/layout.tsx.
+- [x] Integrate desktop/mobile account navigation and real-session Buy Now/checkout gating without changing cart/wishlist or adding orders/payments.
+- [x] Run isolated mocked browser checks at mobile/desktop widths, security review, lint, TypeScript, existing tests and production build. Update existing README sections and report actual evidence/limitations.
+
+Review focus: cross-origin mutation rejection; no token exposure or persistence; transient errors distinct from expiration; failed logout keeps the session; link tokens stay in memory and require explicit submission; late /me requests cannot restore a signed-out session; repeat submissions and verification cooldown; unchanged local shopping state.
+
+Progress: repository and installed Next.js guides inspected. Backend auth.js available read-only; backend-handoff.md absent. Existing branch is Durga_staging with clean initial working tree. No live auth mutations are permitted in automated tests.
+
+Implementation evidence: 12 auth tests pass after observed failing tests, including safe redirect normalization, stale-session generations, serialized cookie changes and Next's normalized loopback Origin behavior. All 27 Node tests pass. Production HTTP integration has 27 passing checks across all nine APIs in a spawned fixture-only process. Production build, TypeScript and lint pass (one existing unused-variable warning). The final Edge browser run has 115 passing assertions across 28 layouts, with zero runtime exceptions. Mobile and desktop screenshots were visually inspected. Browser regressions caught and verified fixes for explicit logout/guest-guard navigation coordination and initial background session updates during hydration. Security review used the Superpowers requesting-code-review fresh reviewer and reports no remaining findings after fixes. Chrome initialization failed in this environment; Edge passed. A concurrent user edit to the navbar breakpoint in app/globals.css was observed and preserved. Existing port 3000 was left running; the owned browser fixture server used 3010 and was stopped after tests. No live accounts or emails were created, no backend/admin/database edits were made, and nothing was committed, pushed or deployed.
+
+Remaining limitations: real email delivery and deployment connectivity require owner verification; Safari/Firefox and physical mobile keyboards remain manual; browsers without Web Locks only serialize auth requests within each tab. Backend egress-IP rate-limit sharing and production HTTPS configuration are documented in README.md. Broader pre-existing responsive audit matrix was not rerun for this auth change.

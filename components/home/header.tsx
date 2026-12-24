@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import { WishlistLink } from "@/components/shop/wishlist-link";
 import { NavbarBrand } from "./navbar-brand";
-import Link from "next/link";
-import { Icon } from "@/components/ui/icon";
+import { AccountNavigation } from "@/components/auth/account-navigation";
 import { MobileMenu } from "./mobile-menu";
 import { SearchDialog } from "./search-dialog";
 import { CategoryNavigation } from "./category-navigation";
@@ -24,13 +23,7 @@ export function Header() {
             <WishlistLink />
             <CartBagLink />
 
-            <Link
-              href="/login"
-              className="icon-button"
-              aria-label="Your account"
-            >
-              <Icon name="account" />
-            </Link>
+            <AccountNavigation />
           </div>
         </div>
       </header>

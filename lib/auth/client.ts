@@ -1,0 +1,36 @@
+import type { AuthAction, AuthFields, Customer, FieldErrors } from "./types";
+
+export class AuthError extends Error {
+  constructor(message: string, public status: number, public fields: FieldErrors = {}, public retryAfter = 60) { super(message); }
+}
+
+type AuthResult = { user?: Customer; verification?: string; emailVerified?: boolean; message?: string };
+let queue: Promise<unknown> = Promise.resolve();
+
+export async function authRequest(action: AuthAction, data?: AuthFields): Promise<AuthResult> {
+  const perform = () => performRequest(action, data);
+  // Cookies are shared by tabs. Serialize reads and mutations until Set-Cookie has
+  // been applied, so an old /me 401 cannot clear a more recent login cookie.
+  if (typeof navigator !== "undefined" && navigator.locks) return await navigator.locks.request("label-anaya:customer-auth", perform);
+  const result = queue.then(perform, perform);
+  queue = result.catch(() => {});
+  return result;
+}
+
+async function performRequest(action: AuthAction, data?: AuthFields): Promise<AuthResult> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/auth/${action}`, {
+      method: action === "me" ? "GET" : action === "change-password" ? "PATCH" : "POST",
+      credentials: "same-origin", cache: "no-store", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(95_000),
+      ...(data ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) } : {}),
+    });
+  } catch { throw new AuthError("Unable to reach the account service. Check your connection and try again.", 0); }
+  if (response.status === 204) return {};
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 401 && !["login", "me"].includes(action)) window.dispatchEvent(new Event("label-anaya:session-expired"));
+    throw new AuthError(payload.error || "Unable to complete this request. Please try again.", response.status, payload.fields, Number(response.headers.get("retry-after")) || 60);
+  }
+  return payload;
+}

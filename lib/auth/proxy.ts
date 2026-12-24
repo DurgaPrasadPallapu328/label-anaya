@@ -1,0 +1,111 @@
+import { getAuthApiBaseUrl } from "../../api/endpoints";
+import { validateAuth } from "./validation";
+import type { Customer } from "./types";
+
+const routes: Record<string, { method: string; protected?: boolean; body?: boolean }> = {
+  login: { method: "POST", body: true },
+  register: { method: "POST", body: true },
+  me: { method: "GET", protected: true },
+  logout: { method: "POST", protected: true },
+  "change-password": { method: "PATCH", protected: true, body: true },
+  "forgot-password": { method: "POST", body: true },
+  "reset-password": { method: "POST", body: true },
+  "verify-email": { method: "POST", body: true },
+  "send-verification-email": { method: "POST", protected: true },
+};
+
+export function sessionCookieName(production = process.env.NODE_ENV === "production") {
+  return production ? "__Host-label-anaya-session" : "label-anaya-session";
+}
+
+function sameOrigin(request: Request) {
+  try {
+    const url = new URL(request.url);
+    const host = request.headers.get("host");
+    // Next normalizes loopback names and can construct request.url from its
+    // listener hostname. Host is the browser's authority; forwarded hosts are
+    // deliberately ignored. Keep the request's protocol for the comparison.
+    const expected = host ? new URL(`${url.protocol}//${host}`) : url;
+    if (expected.username || expected.password || (host && (expected.pathname !== "/" || expected.search || expected.hash))) return false;
+    return request.headers.get("origin") === expected.origin && request.headers.get("sec-fetch-site") !== "cross-site";
+  } catch { return false; }
+}
+
+function safeCustomer(value: unknown): Customer | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Record<string, unknown>;
+  const strings = ["id", "userCode", "firstName", "email", "role", "status"] as const;
+  if (strings.some(key => typeof row[key] !== "string") || typeof row.emailVerified !== "boolean" || !["lastName", "phone"].every(key => row[key] === null || typeof row[key] === "string")) return null;
+  return Object.fromEntries([...strings, "lastName", "phone", "emailVerified"].map(key => [key, row[key]])) as Customer;
+}
+
+export async function handleAuth(request: Request, action: string, options: { fetch?: typeof fetch; production?: boolean } = {}) {
+  const production = options.production ?? process.env.NODE_ENV === "production";
+  const cookieName = sessionCookieName(production);
+  const headers = new Headers({ "Cache-Control": "private, no-store, max-age=0", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", Vary: "Cookie" });
+  const respond = (body: unknown, status: number) => status === 204 ? new Response(null, { status, headers }) : Response.json(body, { status, headers });
+  const clearCookie = () => headers.set("Set-Cookie", `${cookieName}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${production ? "; Secure" : ""}`);
+  const route = Object.hasOwn(routes, action) ? routes[action] : undefined;
+  if (!route) return respond({ error: "Unknown authentication route." }, 404);
+  if (request.method !== route.method) { headers.set("Allow", route.method); return respond({ error: "Method not allowed." }, 405); }
+  if (route.method !== "GET" && !sameOrigin(request)) return respond({ error: "Request origin is not allowed." }, 403);
+  const cookie = request.headers.get("cookie")?.split(";").map(part => part.trim()).find(part => part.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
+  const token = cookie && /^[a-f0-9]{64}$/i.test(cookie) ? cookie : null;
+  if (route.protected && !token) { clearCookie(); return respond({ error: "Please sign in again." }, 401); }
+  let body: string | undefined;
+  if (route.body) {
+    if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") return respond({ error: "Send a JSON request." }, 400);
+    if (Number(request.headers.get("content-length")) > 8192) return respond({ error: "Request is too large." }, 413);
+    try {
+      const raw = await request.text();
+      if (raw.length > 8192) return respond({ error: "Request is too large." }, 413);
+      const input = JSON.parse(raw);
+      if (!input || typeof input !== "object" || Array.isArray(input)) return respond({ error: "Invalid request." }, 400);
+      const result = validateAuth(action, input);
+      if (Object.keys(result.errors).length) return respond({ error: "Check the highlighted fields.", fields: result.errors }, 400);
+      body = JSON.stringify(result.data);
+    } catch { return respond({ error: "Invalid JSON request." }, 400); }
+  }
+  try {
+    const upstream = await (options.fetch ?? fetch)(`${getAuthApiBaseUrl()}/${action}`, {
+      method: route.method, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(90_000),
+      headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}), ...(route.protected ? { Authorization: `Bearer ${token}` } : {}) },
+      ...(body ? { body } : {}),
+    });
+    if (route.protected && upstream.status === 401) clearCookie();
+    if (upstream.status === 204 && action === "logout") { clearCookie(); return respond(null, 204); }
+    const payload = await upstream.json().catch(() => null);
+    if (!upstream.ok) {
+      const messages: Record<number, string> = {
+        400: "Check your details or request a new link if this one has expired or was already used.",
+        401: action === "login" ? "Invalid email or password." : "Your session has expired. Please sign in again.",
+        403: action === "change-password" ? "Incorrect current password." : "Account unavailable. Please contact support.",
+        409: "This email is already registered. Sign in or recover your password.",
+        429: "Too many requests. Please wait before trying again.",
+        503: "This service is temporarily unavailable. Please try again later.",
+      };
+      const retry = upstream.headers.get("retry-after");
+      if (upstream.status === 429) headers.set("Retry-After", retry && /^\d{1,5}$/.test(retry) ? retry : "60");
+      const different = action === "reset-password" && payload?.error === "Choose a different password.";
+      return respond({ error: different ? "Choose a different password." : messages[upstream.status] ?? "Unable to complete this request. Please try again." }, upstream.status);
+    }
+    if (["login", "register", "me"].includes(action)) {
+      const user = safeCustomer(payload?.user);
+      if (!user) return respond({ error: "Invalid response from the account service." }, 502);
+      if (action === "login") {
+        const expires = new Date(payload.expiresAt);
+        if (typeof payload.token !== "string" || !/^[a-f0-9]{64}$/i.test(payload.token) || !Number.isFinite(expires.getTime()) || expires.getTime() <= Date.now() || expires.getTime() > Date.now() + 25 * 60 * 60 * 1000) return respond({ error: "Invalid session response." }, 502);
+        headers.set("Set-Cookie", `${cookieName}=${payload.token}; Path=/; HttpOnly; SameSite=Lax; Expires=${expires.toUTCString()}${production ? "; Secure" : ""}`);
+      }
+      return respond(action === "register" ? { user, verification: ["sent", "cooldown", "unavailable"].includes(payload.verification) ? payload.verification : "unavailable" } : { user }, upstream.status);
+    }
+    if (["change-password", "reset-password"].includes(action)) { clearCookie(); return respond({ message: "Password updated. Please sign in again." }, upstream.status); }
+    if (action === "send-verification-email") {
+      if (!["sent", "already_verified"].includes(payload?.verification)) return respond({ error: "Invalid response from the email service." }, 502);
+      return respond({ verification: payload.verification }, upstream.status);
+    }
+    if (action === "verify-email") return payload?.emailVerified === true ? respond({ emailVerified: true }, upstream.status) : respond({ error: "Unable to verify this link." }, 502);
+    if (action === "forgot-password") return respond({ message: "If the account is eligible, a reset link will be sent. Please check your inbox." }, upstream.status);
+    return respond({ error: "Unexpected response from the account service." }, 502);
+  } catch { return respond({ error: "Unable to reach the account service. Check your connection and try again." }, 503); }
+}

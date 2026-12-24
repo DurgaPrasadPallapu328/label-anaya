@@ -1,11 +1,11 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 // Use an already installed browser and Node's WebSocket; no test dependencies.
-export async function launchBrowser() {
+export async function launchBrowser({ nativeZoom = false } = {}) {
   const executable = [process.env.CHROME_PATH,
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -13,11 +13,47 @@ export async function launchBrowser() {
   if (!executable) throw new Error('Set CHROME_PATH to an installed Chromium browser.');
   const temporaryRoot = await realpath(tmpdir());
   const profile = await mkdtemp(path.join(temporaryRoot, 'anaya-responsive-'));
+  const zoomExtension = path.join(profile, 'test-zoom');
+  if (nativeZoom) {
+    // Test-only extension in this disposable profile. This invokes actual tab
+    // zoom; CDP pageScaleFactor would test pinch magnification instead.
+    await mkdir(zoomExtension);
+    await writeFile(path.join(zoomExtension, 'manifest.json'), JSON.stringify({
+      manifest_version: 3, name: 'Storefront isolated zoom test', version: '1.0.0',
+      permissions: ['fontSettings'],
+      background: { service_worker: 'background.js' },
+      content_scripts: [{ matches: ['http://127.0.0.1/*', 'http://localhost/*'], js: ['content.js'] }],
+    }));
+    await writeFile(path.join(zoomExtension, 'background.js'), `
+      chrome.runtime.onMessage.addListener((message, sender, respond) => {
+        if (message.type !== 'storefront-test-setting' || !sender.tab) return;
+        if (message.setting === 'font') {
+          chrome.fontSettings.setDefaultFontSize({pixelSize:message.value}, () => {
+            if (chrome.runtime.lastError) return respond({error:chrome.runtime.lastError.message});
+            chrome.fontSettings.getDefaultFontSize({}, result => respond({value:result.pixelSize}));
+          });
+        } else {
+          chrome.tabs.setZoom(sender.tab.id, message.value)
+            .then(() => chrome.tabs.getZoom(sender.tab.id))
+            .then(zoom => respond({ value:zoom }), error => respond({ error:error.message }));
+        }
+        return true;
+      });
+    `);
+    await writeFile(path.join(zoomExtension, 'content.js'), `
+      window.addEventListener('message', async event => {
+        if (event.source !== window || event.data?.type !== 'storefront-test-setting-request') return;
+        const result = await chrome.runtime.sendMessage({ type: 'storefront-test-setting', setting:event.data.setting, value:event.data.value });
+        window.postMessage({ type: 'storefront-test-setting-result', ...result }, location.origin);
+      });
+    `);
+  }
   const processHandle = spawn(executable, ['--headless=new', '--remote-debugging-port=0',
+    ...(nativeZoom ? [`--load-extension=${zoomExtension}`, `--disable-extensions-except=${zoomExtension}`] : []),
     `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', 'about:blank'],
   { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
   const endpoint = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Browser startup timed out')), 20000);
+    const timer = setTimeout(() => { processHandle.kill(); reject(new Error('Browser startup timed out')); }, 60000);
     processHandle.on('error', reject);
     processHandle.stderr.on('data', chunk => {
       const match = String(chunk).match(/DevTools listening on (ws:\/\/\S+)/);
@@ -48,14 +84,33 @@ export async function launchBrowser() {
   });
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' }, true);
   ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }, true));
-  await send('Page.enable'); await send('Runtime.enable');
+  try { await send('Page.enable'); await send('Runtime.enable'); }
+  catch (error) {
+    await send('Browser.close', {}, true).catch(() => {});
+    socket.close(); processHandle.kill(); throw error;
+  }
   const evaluate = async expression => {
     const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.text + ': ' + result.exceptionDetails.exception?.description);
     return result.result.value;
   };
+  const changeBrowserSetting = (setting, value) => {
+      if (!nativeZoom) throw new Error('Launch with nativeZoom enabled to test browser zoom.');
+      return evaluate(`new Promise((resolve, reject) => {
+        const timer = setTimeout(() => { window.removeEventListener('message', receive); reject(new Error('Native zoom extension did not respond')); }, 5000);
+        function receive(event) {
+          if (event.source !== window || event.data?.type !== 'storefront-test-setting-result') return;
+          clearTimeout(timer); window.removeEventListener('message', receive);
+          if (event.data.error) reject(new Error(event.data.error)); else resolve(event.data.value);
+        }
+        window.addEventListener('message', receive);
+        window.postMessage({ type: 'storefront-test-setting-request', setting:${JSON.stringify(setting)}, value:${JSON.stringify(value)} }, location.origin);
+      })`);
+  };
   return {
     send, evaluate,
+    setBrowserZoom: factor => changeBrowserSetting('zoom',factor),
+    setDefaultFontSize: size => changeBrowserSetting('font',size),
     on(method, callback) { listeners.set(method, [...listeners.get(method) ?? [], callback]); },
     async viewport(width, height = 900, touch = false) {
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
@@ -65,7 +120,7 @@ export async function launchBrowser() {
     async waitFor(expression, timeout = 30000) {
       const end = Date.now() + timeout;
       while (Date.now() < end) {
-        if (await evaluate(expression)) return;
+        if (await evaluate(`Boolean(${expression})`)) return;
         await new Promise(resolve => setTimeout(resolve, 100));
       }
       throw new Error(`Condition timed out: ${expression}`);

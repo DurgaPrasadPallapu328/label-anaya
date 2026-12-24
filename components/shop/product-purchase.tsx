@@ -9,10 +9,12 @@ import { preparePurchase } from "@/lib/product-purchase";
 import { cartActions, useCart } from "@/lib/cart/store";
 import { MAX_CART_LINES, MAX_CART_QUANTITY, getCartItemCount, getProductKey, getCartQuantityLimit } from "@/lib/cart/domain";
 import { buildCheckoutRequest } from "@/lib/cart/checkout";
+import { useSession } from "@/components/auth/session-provider";
 
 export function ProductPurchase({ product }: { product: Product }) {
   const id = useId();
   const router = useRouter();
+  const { user } = useSession();
   const flyToCart = useCartFlight();
   const cart = useCart();
   const [size, setSize] = useState("");
@@ -30,7 +32,7 @@ export function ProductPurchase({ product }: { product: Product }) {
         const lines = [{ id: getProductKey(selected), product: selected, quantity: Number(quantity) }];
         buildCheckoutRequest(lines);
         sessionStorage.setItem("label-anaya:buy-now:demo", JSON.stringify(lines));
-        router.push(sessionStorage.getItem("label-anaya:session:demo") === "demo" ? "/checkout" : "/login?returnTo=checkout");
+        router.push(user ? "/checkout" : "/login?returnTo=%2Fcheckout");
       } else {
         const existing = cart.items.find((line) => getProductKey(line.product) === getProductKey(selected));
         if (!existing && cart.items.length >= MAX_CART_LINES) throw new Error("Your shopping bag is full.");

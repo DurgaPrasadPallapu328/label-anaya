@@ -1,0 +1,18 @@
+"use client";
+
+import { useId, useState, type ReactNode } from "react";
+import { Icon } from "@/components/ui/icon";
+
+export type Field = { name: string; label: string; type?: "text" | "email" | "tel" | "password"; autoComplete: string; required?: boolean; maxLength?: number; help?: string };
+export function FormField({ field, error, children }: { field: Field; error?: string; children?: ReactNode }) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  const password = field.type === "password";
+  const input = <input id={id} name={field.name} type={password && visible ? "text" : field.type ?? "text"} autoComplete={field.autoComplete} required={field.required !== false} maxLength={field.maxLength ?? (password ? 128 : 254)} aria-invalid={!!error} aria-describedby={`${field.help ? `${id}-help ` : ""}${error ? `${id}-error` : ""}`.trim() || undefined} spellCheck={false} autoCapitalize={field.type === "email" ? "none" : undefined} />;
+  return <div className="auth-field"><label htmlFor={id}>{field.label}{field.required === false ? " (optional)" : ""}</label>
+    {password ? <div className="auth-password">{input}<button type="button" aria-controls={id} aria-label={`${visible ? "Hide" : "Show"} ${field.label.toLowerCase()}`} aria-pressed={visible} onClick={() => setVisible(!visible)}><Icon name={visible ? "eye-off" : "eye"} /></button></div> : input}
+    {field.help && <p id={`${id}-help`} className="auth-help">{field.help}</p>}
+    {error && <p id={`${id}-error`} className="auth-error">{error}</p>}
+    {children}
+  </div>;
+}
