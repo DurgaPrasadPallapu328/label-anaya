@@ -1,0 +1,119 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { addressFormValues, changedAddress, validateAddressCreate } from "@/lib/auth/address";
+import { AuthError, createAddress, getAddress, listAddresses, updateAddress } from "@/lib/auth/client";
+import type { Address, AddressType, FieldErrors } from "@/lib/auth/types";
+import { FormField, type Field } from "./form-field";
+
+const fields: Field[] = [
+  { name: "recipientName", label: "Recipient name", autoComplete: "name", maxLength: 120 },
+  { name: "phone", label: "Phone", type: "tel", autoComplete: "tel", maxLength: 16, help: "International format, for example +14155552671." },
+  { name: "addressLine1", label: "Address line 1", autoComplete: "address-line1", maxLength: 200 },
+  { name: "addressLine2", label: "Address line 2", autoComplete: "address-line2", maxLength: 200, required: false },
+  { name: "landmark", label: "Landmark", autoComplete: "off", maxLength: 150, required: false },
+  { name: "city", label: "City", autoComplete: "address-level2", maxLength: 100 },
+  { name: "state", label: "State", autoComplete: "address-level1", maxLength: 100 },
+  { name: "postalCode", label: "PIN code", autoComplete: "postal-code", maxLength: 6, help: "Six-digit PIN code." },
+];
+
+const empty = { addressType: "home" as AddressType, recipientName: "", phone: "", addressLine1: "", addressLine2: "", landmark: "", city: "", state: "", postalCode: "" };
+
+export function AddressForm({ id }: { id?: string }) {
+  const router = useRouter();
+  const lock = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [values, setValues] = useState(empty);
+  const [current, setCurrent] = useState<Address | null>(null);
+  const [canDefault, setCanDefault] = useState(false);
+  const [makeDefault, setMakeDefault] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        if (id) {
+          const result = await getAddress(id);
+          if (cancelled) return;
+          setCurrent(result.address);
+          setValues(addressFormValues(result.address));
+        } else {
+          const result = await listAddresses();
+          if (!cancelled) setCanDefault(result.addresses.length > 0);
+        }
+      } catch (cause) {
+        if (!cancelled) setError(cause instanceof AuthError ? cause.message : "Unable to load this address. Please try again.");
+      } finally { if (!cancelled) setLoading(false); }
+    }
+    void load();
+    return () => { cancelled = true; };
+  }, [id]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (lock.current) return;
+    const form = event.currentTarget;
+    setError(""); setNotice("");
+    if (id && current) {
+      const result = changedAddress(current, values);
+      setErrors(result.errors);
+      if (Object.keys(result.errors).length) {
+        form.querySelector<HTMLElement>(`[name="${Object.keys(result.errors)[0]}"]`)?.focus();
+        setError("Please check the highlighted fields.");
+        return;
+      }
+      if (result.unchanged) { setNotice("No changes to save."); return; }
+      lock.current = true; setBusy(true);
+      try { await updateAddress(id, result.data); router.replace("/account/addresses"); }
+      catch (cause) {
+        const failure = cause instanceof AuthError ? cause : new AuthError("Unable to complete your request. Please try again.", 0);
+        setError(failure.message); setErrors(failure.fields);
+      } finally { lock.current = false; setBusy(false); }
+      return;
+    }
+    const result = validateAddressCreate({ ...values, country: "IN", ...(canDefault && makeDefault ? { isDefault: true } : {}) });
+    setErrors(result.errors);
+    if (!result.data) {
+      form.querySelector<HTMLElement>(`[name="${Object.keys(result.errors).find(key => key !== "form") ?? "recipientName"}"]`)?.focus();
+      setError("Please check the highlighted fields.");
+      return;
+    }
+    lock.current = true; setBusy(true);
+    try { await createAddress(result.data); router.replace("/account/addresses"); }
+    catch (cause) {
+      const failure = cause instanceof AuthError ? cause : new AuthError("Unable to complete your request. Please try again.", 0);
+      setError(failure.message); setErrors(failure.fields);
+    } finally { lock.current = false; setBusy(false); }
+  }
+
+  if (loading) return <p role="status" className="auth-notice">Loading this address…</p>;
+  if (id && !current) return <><p role="alert" className="auth-error">{error || "Address not found."}</p><nav className="auth-links"><Link href="/account/addresses">Back to addresses</Link></nav></>;
+
+  return <>
+    {notice && <p className="auth-notice" role="status">{notice}</p>}
+    <form noValidate onSubmit={submit} className="auth-form" aria-label={id ? "Edit address" : "Add address"} aria-busy={busy}>
+      <fieldset disabled={busy} className="auth-fields">
+        <div className="auth-field">
+          <label htmlFor="addressType">Address type</label>
+          <select id="addressType" name="addressType" value={values.addressType} onChange={event => setValues(currentValues => ({ ...currentValues, addressType: event.target.value as AddressType }))}>
+            <option value="home">Home</option>
+            <option value="work">Work</option>
+            <option value="other">Other</option>
+          </select>
+          {errors.addressType && <p className="auth-error">{errors.addressType}</p>}
+        </div>
+        {fields.map(field => <FormField key={field.name} field={field} error={errors[field.name]} value={values[field.name as keyof typeof values]} onChange={event => setValues(currentValues => ({ ...currentValues, [field.name]: event.target.value }))} />)}
+        {!id && canDefault && <label className="auth-address-default"><input type="checkbox" checked={makeDefault} onChange={event => setMakeDefault(event.target.checked)} /> Make this my default address</label>}
+      </fieldset>
+      <button className="auth-button" type="submit" disabled={busy}>{busy ? "Please wait…" : "Save address"}</button>
+    </form>
+    <p role="alert" className="auth-error">{error}</p>
+    <nav className="auth-links" aria-label="Account options"><Link href="/account/addresses">Back to addresses</Link></nav>
+  </>;
+}

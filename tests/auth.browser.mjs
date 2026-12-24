@@ -74,14 +74,61 @@ async function interceptProfile(event) {
   if ('phone' in body) user.phone = body.phone;
   return respond(event, { user });
 }
+const addresses = [];
+function addressRecord(body, id, isDefault) {
+  return {
+    id, addressType: body.addressType || 'home', recipientName: body.recipientName, phone: body.phone,
+    addressLine1: body.addressLine1, addressLine2: body.addressLine2 ?? null, landmark: body.landmark ?? null,
+    city: body.city, state: body.state, postalCode: body.postalCode, country: body.country || 'IN',
+    isDefault, createdAt: '2026-12-23T11:00:00.000Z', updatedAt: '2026-12-23T11:00:00.000Z',
+  };
+}
+function sortedAddresses() {
+  return [...addresses].sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+}
+async function interceptAddresses(event) {
+  const url = new URL(event.request.url);
+  const parts = url.pathname.split('/').filter(Boolean);
+  const id = parts[3];
+  const makeDefault = parts[4] === 'default';
+  const body = event.request.postData ? JSON.parse(event.request.postData) : {};
+  requests.push({ action: 'addresses', method: event.request.method, body, path: url.pathname });
+  mutationCount++;
+  if (!signedIn) return respond(event, { error: 'Please sign in again.' }, 401);
+  if (event.request.method === 'GET' && !id) return respond(event, { addresses: sortedAddresses() });
+  if (event.request.method === 'POST' && !id) {
+    const created = addressRecord(body, `22222222-2222-4222-8222-${String(addresses.length + 1).padStart(12, '0')}`, addresses.length === 0 || body.isDefault === true);
+    if (created.isDefault) addresses.forEach(item => { item.isDefault = false; });
+    addresses.push(created);
+    return respond(event, { address: created }, 201);
+  }
+  const current = addresses.find(item => item.id === id);
+  if (!current) return respond(event, { error: 'Address not found.' }, 404);
+  if (event.request.method === 'GET') return respond(event, { address: current });
+  if (event.request.method === 'PATCH' && makeDefault) {
+    addresses.forEach(item => { item.isDefault = item.id === id; });
+    return respond(event, { address: addresses.find(item => item.id === id) });
+  }
+  if (event.request.method === 'PATCH') {
+    Object.assign(current, body);
+    return respond(event, { address: current });
+  }
+  if (event.request.method === 'DELETE') {
+    const wasDefault = current.isDefault;
+    addresses.splice(addresses.indexOf(current), 1);
+    if (wasDefault && addresses[0]) addresses[0].isDefault = true;
+    return respond(event, null, 204);
+  }
+  throw new Error(`Unexpected address request: ${event.request.method} ${url.pathname}`);
+}
 let routeUnderTest = '';
 browser.on('Runtime.exceptionThrown', event => {
   const message = `${routeUnderTest}: ${event.exceptionDetails.exception?.description || event.exceptionDetails.text}`;
   report.errors.push(message); console.log('Browser exception:', message);
 });
-await browser.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/auth/*' }, { urlPattern: '*/api/users/profile*' }, { urlPattern: '*res.cloudinary.com*' }] });
+await browser.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/auth/*' }, { urlPattern: '*/api/users/profile*' }, { urlPattern: '*/api/users/addresses*' }, { urlPattern: '*res.cloudinary.com*' }] });
 browser.on('Fetch.requestPaused', event => {
-  const job = event.request.url.includes('/api/users/profile') ? interceptProfile(event) : event.request.url.includes('/api/auth/') ? intercept(event) : browser.send('Fetch.fulfillRequest', { requestId: event.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'image/svg+xml' }], body: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="100%" height="100%" fill="#eae8d5"/></svg>').toString('base64') });
+  const job = event.request.url.includes('/api/users/addresses') ? interceptAddresses(event) : event.request.url.includes('/api/users/profile') ? interceptProfile(event) : event.request.url.includes('/api/auth/') ? intercept(event) : browser.send('Fetch.fulfillRequest', { requestId: event.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'image/svg+xml' }], body: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="100%" height="100%" fill="#eae8d5"/></svg>').toString('base64') });
   job.catch(error => report.errors.push(error.message));
 });
 async function navigate(route) {
@@ -178,6 +225,9 @@ try {
   await navigate('/account/profile');
   await wait('location.pathname === "/login"');
   await check('new URL(location.href).searchParams.get("returnTo") === "/account/profile"', 'guest profile navigation is protected');
+  await navigate('/account/addresses');
+  await wait('location.pathname === "/login"');
+  await check('new URL(location.href).searchParams.get("returnTo") === "/account/addresses"', 'guest address navigation is protected');
   for (const route of ['/login', '/register', '/forgot-password', '/reset-password?token=' + 'a'.repeat(64), '/verify-email?token=' + 'a'.repeat(64)]) {
     await navigate(route);
     await passwordControls();
@@ -274,7 +324,39 @@ try {
   await check(`document.querySelector('#main-content').textContent.includes('Anu')`, 'profile save returns to My Account with the new name');
   await check(`document.body.textContent.includes('Hello, Anu')`, 'profile save refreshes the customer greeting');
   report.checks.push('unverified customers can edit profile details');
-  for (const route of ['/account', '/account/change-password', '/account/profile']) {
+  await check(`!!document.querySelector('a[href="/account/addresses"]')`, 'signed-in account offers addresses');
+  await navigate('/account/addresses');
+  await wait(text('No delivery addresses yet'));
+  report.checks.push('unverified customers can open an empty address list');
+  await evaluate('document.querySelector(\'a[href="/account/addresses/new"]\').click()');
+  await wait('!!document.querySelector(".auth-form")');
+  await evaluate(`(() => { const e=document.querySelector('[name=addressType]'); e.value='home'; e.dispatchEvent(new Event('change',{bubbles:true})); })()`);
+  await fill({ recipientName: 'Asha Rao', phone: '+919000000001', addressLine1: 'Flat 101', addressLine2: 'Madhapur', landmark: 'Near Metro', city: 'Hyderabad', state: 'Telangana', postalCode: '500081' });
+  await submit();
+  await wait('location.pathname === "/account/addresses" && document.querySelector("#main-content").textContent.includes("Asha Rao")');
+  const created = requests.filter(request => request.action === 'addresses' && request.method === 'POST').at(-1);
+  assert.equal(created.body.country, 'IN');
+  await check(text('Default'), 'the first saved address is the default');
+  await evaluate('document.querySelector(\'a[href="/account/addresses/new"]\').click()');
+  await wait('!!document.querySelector(".auth-form")');
+  await evaluate(`(() => { const e=document.querySelector('[name=addressType]'); e.value='work'; e.dispatchEvent(new Event('change',{bubbles:true})); })()`);
+  await fill({ recipientName: 'Asha Rao', phone: '+919000000002', addressLine1: 'Office 2', city: 'Hyderabad', state: 'Telangana', postalCode: '500081' });
+  await submit();
+  await wait('location.pathname === "/account/addresses" && document.querySelector("#main-content").textContent.includes("Office 2")');
+  await evaluate('[...document.querySelectorAll("#main-content button")].find(button => button.textContent.includes("Set as default")).click()');
+  await wait('[...document.querySelectorAll(".auth-address-card")].some(card => card.textContent.includes("Work") && card.textContent.includes("Default"))');
+  report.checks.push('setting a work address as default moves the default badge');
+  await evaluate('[...document.querySelectorAll("#main-content button")].find(button => button.textContent.includes("Delete")).click()');
+  await wait('document.querySelector(".auth-address-dialog")?.open');
+  await evaluate('[...document.querySelectorAll(".auth-address-dialog button")].find(button => button.textContent.includes("Cancel")).click()');
+  await wait('!document.querySelector(".auth-address-dialog")?.open');
+  await check(text('Office 2'), 'cancel keeps the address');
+  await evaluate('[...document.querySelectorAll(".auth-address-card")].find(card => card.textContent.includes("Work")).querySelector("button:last-of-type").click()');
+  await wait('document.querySelector(".auth-address-dialog")?.open');
+  await evaluate('[...document.querySelectorAll(".auth-address-dialog button")].find(button => button.textContent.trim() === "Delete").click()');
+  await wait('!document.querySelector("#main-content").textContent.includes("Office 2") && document.querySelector("#main-content").textContent.includes("Flat 101")');
+  await check('[...document.querySelectorAll(".auth-address-card")].some(card => card.textContent.includes("Home") && card.textContent.includes("Default"))', 'deleting the default promotes the remaining address');
+  for (const route of ['/account', '/account/change-password', '/account/profile', '/account/addresses', '/account/addresses/new']) {
     await navigate(route);
     await passwordControls();
     if (route.endsWith('change-password')) await check(`!!document.querySelector('[name=newPassword]').closest('.auth-field').querySelector('.auth-help')`, 'change password: password requirements remain visible');

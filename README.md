@@ -10,7 +10,7 @@ Related repositories:
 - `label-anaya-admin` — Administrative dashboard.
 - `label-anaya-backend` — Shared backend services.
 
-The storefront reads health, categories and products and integrates all nine customer authentication APIs plus profile updates from the shared staging or local backend. Checkout remains a preview.
+The storefront reads health, categories and products and integrates all nine customer authentication APIs plus profile updates and saved addresses from the shared staging or local backend. Checkout remains a preview.
 
 ## 2. Tech Stack
 
@@ -33,9 +33,10 @@ app/                    # Routes, layouts, loading fallback, metadata, global st
   products/[slug]/      # Shared product details template
   cart/, wishlist/      # Local shopping pages
   (auth)/, login/       # Registration, sign-in, recovery and email verification
-  account/              # Protected customer details, profile editing and password change
+  account/              # Protected customer details, profile editing, addresses and password change
   api/auth/[action]/    # Allowlisted same-origin authentication proxy
   api/users/profile/    # Same-origin profile update proxy
+  api/users/addresses/  # Same-origin delivery address proxy
   checkout/             # Authenticated Buy Now checkout preview
 components/
   auth/                 # Accessible forms, session provider, navigation and account UI
@@ -77,6 +78,9 @@ Catalog reads use the configured backend. Cart and wishlist persistence remain l
 | `/register` | Registration, local confirmation, verification delivery status | Backend |
 | `/account` | Protected read-only profile, verification reminder/resend, logout | Backend |
 | `/account/profile` | Protected name and phone editing; email stays read-only | Backend |
+| `/account/addresses` | Protected delivery address list, default and delete | Backend |
+| `/account/addresses/new` | Protected add-address form | Backend |
+| `/account/addresses/[id]` | Protected edit-address form | Backend |
 | `/account/change-password` | Current/new password validation; signs out after success | Backend |
 | `/forgot-password` | Generic recovery confirmation without account disclosure | Backend |
 | `/reset-password?token=...` | Explicit password reset, 15-minute single-use links | Backend |
@@ -95,9 +99,9 @@ Category pages validate navigation slugs against the backend. Collections withou
 
 **Wishlist — working locally.** Product-card hearts toggle saved products; the wishlist page shows their count, allows removal, and provides an Explore Collection link when empty. No account is required.
 
-**Customer authentication & checkout.** All eight authentication/account pages share a centered, fluid shell capped at `32rem`, with viewport-aware padding, consistent typography, responsive controls, inline errors and announced status (see the authentication sizing standard below). Existing brand colors, autocomplete and visible focus are preserved. Password fields have inset eye/eye-off icons with accessible Show/Hide labels, pressed state, keyboard activation and `2.75rem` touch targets. Login places Forgot password? below the password field, aligned right, and omits persistent password instructions. Registration, change password and reset password retain their guidance; validation rules are unchanged. Desktop and mobile account controls show the customer greeting, My Account, Change Password and Logout. Session restoration finishes before presenting guest/account state. Account and checkout content stays behind the session check; customer data comes only from protected APIs. Unverified customers may sign in and resend verification from My Account, with a 60-second cooldown. Returning to the tab refreshes verification/session state. Failed logout reports uncertain revocation and retains local state; password changes/resets require a new sign-in. Email-link tokens stay in memory, are removed from the URL and require an explicit button; render/prefetch never consumes them. Refreshing a scrubbed link page requires reopening the email. Password recovery gives the same public confirmation regardless of account existence.
+**Customer authentication & checkout.** All eleven authentication/account pages share a centered, fluid shell capped at `32rem`, with viewport-aware padding, consistent typography, responsive controls, inline errors and announced status (see the authentication sizing standard below). Existing brand colors, autocomplete and visible focus are preserved. Password fields have inset eye/eye-off icons with accessible Show/Hide labels, pressed state, keyboard activation and `2.75rem` touch targets. Login places Forgot password? below the password field, aligned right, and omits persistent password instructions. Registration, change password and reset password retain their guidance; validation rules are unchanged. Desktop and mobile account controls show the customer greeting, My Account, Change Password and Logout. Session restoration finishes before presenting guest/account state. Account and checkout content stays behind the session check; customer data comes only from protected APIs. Unverified customers may sign in and resend verification from My Account, with a 60-second cooldown. Returning to the tab refreshes verification/session state. Failed logout reports uncertain revocation and retains local state; password changes/resets require a new sign-in. Email-link tokens stay in memory, are removed from the URL and require an explicit button; render/prefetch never consumes them. Refreshing a scrubbed link page requires reopening the email. Password recovery gives the same public confirmation regardless of account existence.
 
-Buy Now validates size/quantity and retains its existing isolated selection, then opens real sign-in with `/checkout` as the return path. The checkout preview still shows the selected item/total and clears only that selection on demo completion, leaving bag and wishlist unchanged. Signed-in customers can edit first name, last name and phone at `/account/profile`. The browser calls same-origin `PATCH /api/users/profile`, which forwards only those fields with the HttpOnly session cookie. Email, customer code and verification stay read-only. No orders, payments, addresses, Google login or remember-me are implemented. Cart checkout remains disabled.
+Buy Now validates size/quantity and retains its existing isolated selection, then opens real sign-in with `/checkout` as the return path. The checkout preview still shows the selected item/total and clears only that selection on demo completion, leaving bag and wishlist unchanged. Signed-in customers can edit first name, last name and phone at `/account/profile`. The browser calls same-origin `PATCH /api/users/profile`, which forwards only those fields with the HttpOnly session cookie. After a successful save, the storefront returns to My Account. Email, customer code and verification stay read-only. Signed-in customers can manage delivery addresses at `/account/addresses`. The list shows the default first. Add and edit use `/account/addresses/new` and `/account/addresses/[id]`. After a successful save, the storefront returns to the address list. The delivery phone is separate from the profile phone. Country is India. Delete asks for confirmation. Same-origin `/api/users/addresses` routes forward list, create, edit, default and delete with the HttpOnly session cookie. No orders, payments, Google login or remember-me are implemented. Cart checkout remains disabled.
 
 <a id="responsive-layout-sticky-navigation-product-gallery-and-cart-animation"></a>
 
@@ -183,21 +187,21 @@ support messages are created. Run ordinary development/production commands for t
 configured backend. General results go to ignored `coverage/responsive/`; hero
 screenshots and measured geometry go to `coverage/hero-navbar/before/` and `after/`.
 
-Authentication validation passes the production build, TypeScript, all 34 Node tests
-(including 19 auth/UI/routing/security tests), the eight-test cart command and ESLint (zero
+Authentication validation passes the production build, TypeScript, all 66 Node tests,
+the cart tests included in that command and ESLint (zero
 errors; one existing unused `Title` warning in `hero-section.tsx`). An owned production
-fixture process passes 36 HTTP integration checks across all nine auth APIs. Headless
-Edge passes 357 browser checks across 56 layouts: all seven authentication/account
+fixture process previously passed 36 HTTP integration checks across all nine auth APIs. Headless
+Edge passes 491 browser checks across 80 layouts: all eleven authentication/account
 pages at 320, 390, 600, 768, 834, 1024, 1366 and 1920 CSS pixels, including session restoration, error states,
 logout, cross-tab invalidation, link URL/history privacy, explicit verification,
-password recovery/change, keyboard/mobile account navigation and preserved Buy Now
+password recovery/change, keyboard/mobile account navigation, profile save returning to My Account, address list/add/default/delete, and preserved Buy Now
 shopping state. Browser runtime errors are zero. Screenshots were visually inspected.
-The dedicated sizing suite additionally measures all seven pages at the exact
+The dedicated sizing suite additionally measures all eleven pages at the exact
 100% viewports `320×568`, `360×800`, `390×844`, `440×956`, `768×1024`, `1024×768`,
-`1280×720`, `1366×768`, `1440×900`, `1920×1080` and `2560×1440` (77 layouts).
+`1280×720`, `1366×768`, `1440×900`, `1920×1080` and `2560×1440` (121 layouts).
 It verifies actual card/text/input/button bounds, proportions, vertical clearance,
 section spacing, clipping, horizontal overflow, support-control intersections and
-left/center/right hit targets after scrolling. Another 38 cases cover real browser
+left/center/right hit targets after scrolling. Another 58 cases cover real browser
 zoom at 125%/150%/200%, a browser default font increased from 16px to 32px, validation
 errors and a keyboard-sized viewport. This is not an overflow-only audit.
 The broader responsive audit records the existing 27-width, 12-route and 35 hero
@@ -238,7 +242,11 @@ Cart and wishlist survive reloads and synchronize same-origin tabs through stora
 
 **Backend contract** GET /api/categories and GET /api/products return `{ data: [...] }`. The category page matches slugs against categories. Details use the product?s own category fields. Search requests mapped products from the same-origin /api/products route when opened. Navbar category links stay local.
 
-**Profile API:** The browser calls same-origin `PATCH /api/users/profile`. The proxy reads the HttpOnly session cookie, forwards only `firstName`, `lastName` and `phone` to the backend, and returns the sanitized user. Email and identifiers cannot be changed here.
+**Profile API:** The browser calls same-origin `PATCH /api/users/profile`. The proxy reads the HttpOnly session cookie, forwards only `firstName`, `lastName` and `phone` to the backend, and returns the sanitized user. Email and identifiers cannot be changed here. A successful save returns the customer to `/account`.
+
+**Address validation:** Storefront address create and edit use the backend field rules: required recipient name, international phone, address line 1, city, state and India PIN; optional home/work/other type, address line 2 and landmark. Unknown keys are rejected.
+
+**Address API:** The browser calls same-origin `/api/users/addresses`, `/api/users/addresses/[id]` and `/api/users/addresses/[id]/default`. The proxy reads the HttpOnly session cookie, forwards the matching method with a Bearer token, sanitizes returned addresses, and never returns the token. Mutations require a same-origin request. A malformed address id is rejected before the backend is called. Address requests share the customer-auth lock with sign-in, session restore and profile saves. A 401 expires the storefront session.
 
 **Authentication API:** The browser calls only the same-origin `/api/auth/[action]` route. Its explicit method/path allowlist forwards `POST login`, `POST register`, `GET me`, `POST logout`, `PATCH change-password`, `POST forgot-password`, `POST reset-password`, `POST verify-email`, and `POST send-verification-email` to the backend `/api/auth` base. Only supported request fields and safe response fields pass through. Protected calls attach the cookie bearer server-side. Mutations require an exact same-origin Origin header. Arbitrary URLs, client cookies and client IP headers are never forwarded. Auth responses disable caching, preserve upstream HTTP status and handle empty 204 responses. Protected 401s clear stale cookies; network failures remain distinct from sign-out. Passwords and link tokens never enter browser storage or application logs. A site-wide no-referrer policy protects email links.
 
@@ -295,7 +303,7 @@ Authentication browser checks use the installed Chrome/Edge and isolated fixture
 node --require ./tests/helpers/catalog-fixture.cjs --require ./tests/helpers/auth-fixture.cjs node_modules/next/dist/bin/next start --port 3010
 ```
 
-Run `npm run test:auth:browser` with `AUTH_TEST_ORIGIN=http://localhost:3010` in that process environment. Chromium intercepts every auth request again, so the suite cannot create live accounts or send emails. It checks all seven pages at 320, 390, 600, 768, 834, 1024, 1366 and 1920 CSS pixels, including real reset/verification forms, compact card geometry, icon bounds, keyboard toggling, recovery-link placement and password guidance. Reports and mobile/tablet/desktop screenshots go to ignored `coverage/auth/`. Mocked tests do not establish live email delivery or deployment connectivity. Run `node tests/responsive.browser.mjs` with `STOREFRONT_TEST_ORIGIN=http://localhost:3010` for the broader storefront matrix; it requires both fixture preloaders for its mocked sign-in step. Set `CHROME_PATH` to an installed Chrome/Edge executable if needed.
+Run `npm run test:auth:browser` with `AUTH_TEST_ORIGIN=http://localhost:3010` in that process environment. Chromium intercepts every auth request again, so the suite cannot create live accounts or send emails. It checks all eleven authentication and account pages, including the address list and forms, at 320, 390, 600, 768, 834, 1024, 1366 and 1920 CSS pixels, including real reset/verification forms, compact card geometry, icon bounds, keyboard toggling, recovery-link placement and password guidance. Reports and mobile/tablet/desktop screenshots go to ignored `coverage/auth/`. Mocked tests do not establish live email delivery or deployment connectivity. Run `node tests/responsive.browser.mjs` with `STOREFRONT_TEST_ORIGIN=http://localhost:3010` for the broader storefront matrix; it requires both fixture preloaders for its mocked sign-in step. Set `CHROME_PATH` to an installed Chrome/Edge executable if needed.
 
 `npm run test:auth:integration` starts and stops its own production fixture process on
 an unused loopback port; run it after the build. It tests the real storefront proxy,
@@ -316,7 +324,7 @@ the isolated browser profile; the normal browser profile is untouched. Geometry,
 screenshots and JSON results are written to ignored `coverage/auth-sizing/after/`.
 Physical keyboards and Safari/Firefox remain separate device checks.
 
-Manual acceptance: on mobile/desktop, use an owner-approved customer to sign in, refresh `/account`, open `/account/profile`, save a name or phone change, check navbar/mobile greetings, return after verification in another tab, resend after cooldown, log out, test protected navigation, change password and sign in again. Open fresh/expired/reused recovery and verification links directly. Confirm bag/wishlist and Buy Now selections survive sign-in, checkout remains a preview, and link tokens stay absent from the URL after submission. Verify Safari/Firefox, real mobile keyboards and deployed HTTPS cookies separately. Live registration and email delivery are left to the owner.
+Manual acceptance: on mobile/desktop, use an owner-approved customer to sign in, refresh `/account`, open `/account/profile`, save a name or phone change, open `/account/addresses`, add home and work addresses, set a default, edit and delete an address, check navbar/mobile greetings, return after verification in another tab, resend after cooldown, log out, test protected navigation, change password and sign in again. Open fresh/expired/reused recovery and verification links directly. Confirm bag/wishlist and Buy Now selections survive sign-in, checkout remains a preview, and link tokens stay absent from the URL after submission. Verify Safari/Firefox, real mobile keyboards and deployed HTTPS cookies separately. Live registration and email delivery are left to the owner.
 
 ### Hosting and verification
 
@@ -394,8 +402,9 @@ Optional **`NEXT_PUBLIC_WHATSAPP_NUMBER`**, in ignored `.env` or the hosting bui
 - [x] Shared backend category integration: category routing/validation, and product category breadcrumbs, with Cloudinary remote-image support.
 - [x] Backend product gallery, purchase controls and local cart.
 - [x] Branded loaders, cart delivery animation, and external social/support link UI.
-- [x] All seven customer authentication/account pages, nine existing auth APIs, HttpOnly sessions, verification, recovery and real-session Buy Now gating.
-- [x] Signed-in profile editing at `/account/profile` through same-origin `PATCH /api/users/profile`.
+- [x] All eleven customer authentication/account pages, nine existing auth APIs, HttpOnly sessions, verification, recovery and real-session Buy Now gating.
+- [x] Signed-in profile editing at `/account/profile` through same-origin `PATCH /api/users/profile`. A successful save returns to My Account.
+- [x] Signed-in delivery addresses at `/account/addresses` through same-origin `/api/users/addresses`.
 
 **Partially Completed**
 

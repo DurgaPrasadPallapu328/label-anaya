@@ -14,3 +14,44 @@ export type AuthAction = "login" | "register" | "me" | "logout" | "change-passwo
 export type AuthFields = Record<string, string>;
 export type FieldErrors = Record<string, string>;
 export type ProfilePatch = { firstName?: string; lastName?: string | null; phone?: string | null };
+export type AddressType = "home" | "work" | "other";
+export type Address = {
+  id: string;
+  addressType: AddressType;
+  recipientName: string;
+  phone: string;
+  addressLine1: string;
+  addressLine2: string | null;
+  landmark: string | null;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+export type AddressCreate = {
+  addressType: AddressType;
+  recipientName: string;
+  phone: string;
+  addressLine1: string;
+  addressLine2: string | null;
+  landmark: string | null;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: "IN";
+  isDefault?: boolean;
+};
+export type AddressPatch = {
+  addressType?: AddressType;
+  recipientName?: string;
+  phone?: string;
+  addressLine1?: string;
+  addressLine2?: string | null;
+  landmark?: string | null;
+  city?: string;
+  state?: string;
+  postalCode?: string;
+};

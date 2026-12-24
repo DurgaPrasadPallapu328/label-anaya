@@ -8,20 +8,22 @@ const origin = process.env.AUTH_TEST_ORIGIN || 'http://localhost:3010';
 const phase = process.env.AUTH_SIZING_PHASE === 'before' ? 'before' : 'after';
 const output = `coverage/auth-sizing/${phase}`;
 const dimensions = [[320,568],[360,800],[390,844],[440,956],[768,1024],[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080],[2560,1440]];
-const allRoutes = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email', '/account', '/account/change-password', '/account/profile'];
+const allRoutes = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email', '/account', '/account/change-password', '/account/profile', '/account/addresses', '/account/addresses/new', '/account/addresses/22222222-2222-4222-8222-222222222222'];
 const routes = process.argv.includes('--login-only') ? ['/login'] : allRoutes;
 const browser = await launchBrowser({ nativeZoom: true });
 const report = { dimensions, layouts: [], accessibility: [], failures: [], errors: [] };
 const customer = { id: 'layout-fixture', userCode: 'TEST001', firstName: 'Test', lastName: 'Customer', email: 'layout@example.invalid', phone: null, role: 'customer', status: 'active', emailVerified: false };
 let protectedPage = false;
 browser.on('Runtime.exceptionThrown', event => report.errors.push(event.exceptionDetails.exception?.description || event.exceptionDetails.text));
-await browser.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/auth/*' }, { urlPattern: '*/api/users/profile*' }] });
+await browser.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/auth/*' }, { urlPattern: '*/api/users/profile*' }, { urlPattern: '*/api/users/addresses*' }] });
 browser.on('Fetch.requestPaused', event => {
   const path = new URL(event.request.url).pathname;
   const me = path.endsWith('/me');
   const profile = path.endsWith('/api/users/profile');
-  const payload = (me || profile) && protectedPage ? { user: customer } : { error: 'Fixture: please check your details.' };
-  browser.send('Fetch.fulfillRequest', { requestId: event.requestId, responseCode: (me || profile) && protectedPage ? 200 : me ? 401 : 400,
+  const addresses = path.includes('/api/users/addresses');
+  const address = { id: '22222222-2222-4222-8222-222222222222', addressType: 'home', recipientName: 'Test Customer', phone: '+919000000001', addressLine1: 'Flat 101', addressLine2: null, landmark: null, city: 'Hyderabad', state: 'Telangana', postalCode: '500081', country: 'IN', isDefault: true, createdAt: '2026-12-23T11:00:00.000Z', updatedAt: '2026-12-23T11:00:00.000Z' };
+  const payload = addresses && protectedPage ? (path.endsWith('/addresses') ? { addresses: [address] } : { address }) : (me || profile) && protectedPage ? { user: customer } : { error: 'Fixture: please check your details.' };
+  browser.send('Fetch.fulfillRequest', { requestId: event.requestId, responseCode: ((addresses || me || profile) && protectedPage) ? 200 : me ? 401 : 400,
     responseHeaders: [{ name: 'Content-Type', value: 'application/json' }, { name: 'Cache-Control', value: 'no-store' }],
     body: Buffer.from(JSON.stringify(payload)).toString('base64'),
   }).catch(error => report.errors.push(error.message));
@@ -33,16 +35,18 @@ async function navigate(route) {
   const token = ['/reset-password', '/verify-email'].includes(route) ? '?token=' + 'a'.repeat(64) : '';
   await browser.send('Page.navigate', { url: origin + route + token });
   await browser.waitFor(`performance.timeOrigin !== ${previous} && document.readyState === 'complete' && !!document.querySelector('.auth-card') && !document.querySelector('.anaya-loading-screen') && !document.querySelector('[aria-label="Checking account"]')`);
-  if (route.includes('password') || route === '/verify-email' || route === '/account/profile') await browser.waitFor('!!document.querySelector(".auth-form")');
+  if (route.includes('password') || route === '/verify-email' || route === '/account/profile' || route.startsWith('/account/addresses/')) await browser.waitFor('!!document.querySelector(".auth-form")');
+  if (route === '/account/addresses') await browser.waitFor('!!document.querySelector(".auth-address-list") || document.querySelector("#main-content")?.textContent.includes("No delivery addresses yet")');
 }
 
 function geometry() {
   const rect = element => { const r = element.getBoundingClientRect(); return { top:r.top, bottom:r.bottom, left:r.left, right:r.right, width:r.width, height:r.height }; };
+  const visible = element => !element.closest('dialog:not([open])');
   const header = document.querySelector('.site-header'), main = document.querySelector('.auth-page'), card = document.querySelector('.auth-card');
   const heading = card.querySelector('h1'), mainStyle = getComputedStyle(main), cardStyle = getComputedStyle(card);
-  const inputs = [...card.querySelectorAll('input')];
+  const inputs = [...card.querySelectorAll('input:not([type=checkbox]), select')].filter(visible);
   const social = [...document.querySelectorAll('.floating-social-button')].map(rect);
-  const targets = [...card.querySelectorAll('input,button,a')].map(rect);
+  const targets = [...card.querySelectorAll('input,button,a')].filter(visible).map(rect);
   const vertical = [...card.children].filter(e => e.getBoundingClientRect().height && e.textContent.trim()).map(rect);
   const text = [];
   const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
@@ -60,11 +64,11 @@ function geometry() {
     overflow:[mainStyle.overflowY,cardStyle.overflowY,getComputedStyle(document.body).overflowY,getComputedStyle(document.documentElement).overflowY],
     scaling:[mainStyle.transform,cardStyle.transform,getComputedStyle(document.documentElement).zoom],
     text, vertical, social, targets,
-    fields:[...card.querySelectorAll('.auth-field')].map(field => ({ label:rect(field.querySelector('label')), input:rect(field.querySelector('input')) })),
+    fields:[...card.querySelectorAll('.auth-field')].map(field => ({ label:rect(field.querySelector('label')), input:rect(field.querySelector('input, select')) })),
     inputs:inputs.map(input => ({ ...rect(input),font:parseFloat(getComputedStyle(input).fontSize),lineHeight:parseFloat(getComputedStyle(input).lineHeight) })),
     eyes:[...card.querySelectorAll('.auth-password')].map(field => ({ button:rect(field.querySelector('button')), input:rect(field.querySelector('input')) })),
-    submit:[...card.querySelectorAll('[type=submit]')].map(rect), links:[...card.querySelectorAll('.auth-links a')].map(rect),
-    buttons:[...card.querySelectorAll('.auth-button')].map(rect),
+    submit:[...card.querySelectorAll('[type=submit]')].filter(visible).map(rect), links:[...card.querySelectorAll('.auth-links a')].filter(visible).map(rect),
+    buttons:[...card.querySelectorAll('.auth-button')].filter(visible).map(rect),
     formGap:card.querySelector('.auth-fields') ? parseFloat(getComputedStyle(card.querySelector('.auth-fields')).rowGap) : null,
   };
 }
@@ -103,7 +107,7 @@ async function record(route, label, group, requireLoginFit = false, screenshot =
   // A long form is allowed to scroll. Its final actions must actually remain
   // reachable and clickable, rather than passing an overflow-only assertion.
   const reachable = await browser.evaluate(`(async () => {
-    const candidates = [...document.querySelectorAll('.auth-card [type=submit],.auth-card .auth-links a,.auth-account-actions a,.auth-account-actions button,.floating-social-button')];
+    const candidates = [...document.querySelectorAll('.auth-card [type=submit],.auth-card .auth-links a,.auth-account-actions a,.auth-account-actions button,.floating-social-button')].filter(element => !element.closest('dialog:not([open])'));
     for (const element of candidates) {
       element.scrollIntoView({block:'center'});
       await new Promise(requestAnimationFrame);

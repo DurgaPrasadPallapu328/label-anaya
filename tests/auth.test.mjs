@@ -29,6 +29,8 @@ test('return paths reject external URLs, encoded controls, backslashes and auth 
   for (const path of ['//evil.invalid', 'https://evil.invalid', '/\\evil.invalid', '/%5cevil', '/%0aevil', '/login', '/api/auth/logout', 'checkout', '/foo/..//evil.invalid']) assert.equal(safeReturnTo(path), '/account', path);
   assert.equal(safeReturnTo('/checkout?from=buy-now'), '/checkout?from=buy-now');
   assert.equal(safeReturnTo('/account/profile'), '/account/profile');
+  assert.equal(safeReturnTo('/account/addresses'), '/account/addresses');
+  assert.equal(safeReturnTo('/account/addresses/new'), '/account/addresses/new');
 });
 test('an old me response cannot dispatch a global sign-out after a new sign-in', async t => {
   const { authRequest } = require('../lib/auth/client.ts');
