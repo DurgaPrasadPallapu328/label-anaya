@@ -1,12 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { addressFormValues, changedAddress, validateAddressCreate } from "@/lib/auth/address";
 import { AuthError, createAddress, getAddress, listAddresses, updateAddress } from "@/lib/auth/client";
+import { safeReturnTo } from "@/lib/auth/validation";
 import type { Address, AddressType, FieldErrors } from "@/lib/auth/types";
+import { rememberCheckoutAddress } from "@/lib/checkout/address";
+import { BrandLoader } from "@/components/ui/brand-loader";
 import { FormField, type Field } from "./form-field";
+
+function addressReturnPath(value: string | null) {
+  if (!value) return "/account/addresses";
+  const next = safeReturnTo(value);
+  return next === "/" ? "/account/addresses" : next;
+}
 
 const fields: Field[] = [
   { name: "recipientName", label: "Recipient name", autoComplete: "name", maxLength: 120 },
@@ -23,6 +32,8 @@ const empty = { addressType: "home" as AddressType, recipientName: "", phone: ""
 
 export function AddressForm({ id }: { id?: string }) {
   const router = useRouter();
+  const search = useSearchParams();
+  const returnTo = addressReturnPath(search.get("returnTo"));
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -70,7 +81,7 @@ export function AddressForm({ id }: { id?: string }) {
       }
       if (result.unchanged) { setNotice("No changes to save."); return; }
       lock.current = true; setBusy(true);
-      try { await updateAddress(id, result.data); router.replace("/account/addresses"); }
+      try { await updateAddress(id, result.data); router.replace(returnTo); }
       catch (cause) {
         const failure = cause instanceof AuthError ? cause : new AuthError("Unable to complete your request. Please try again.", 0);
         setError(failure.message); setErrors(failure.fields);
@@ -85,15 +96,19 @@ export function AddressForm({ id }: { id?: string }) {
       return;
     }
     lock.current = true; setBusy(true);
-    try { await createAddress(result.data); router.replace("/account/addresses"); }
+    try {
+      const created = await createAddress(result.data);
+      if (returnTo === "/checkout") rememberCheckoutAddress(created.address.id);
+      router.replace(returnTo);
+    }
     catch (cause) {
       const failure = cause instanceof AuthError ? cause : new AuthError("Unable to complete your request. Please try again.", 0);
       setError(failure.message); setErrors(failure.fields);
     } finally { lock.current = false; setBusy(false); }
   }
 
-  if (loading) return <p role="status" className="auth-notice">Loading this address…</p>;
-  if (id && !current) return <><p role="alert" className="auth-error">{error || "Address not found."}</p><nav className="auth-links"><Link href="/account/addresses">Back to addresses</Link></nav></>;
+  if (loading) return <BrandLoader />;
+  if (id && !current) return <><p role="alert" className="auth-error">{error || "Address not found."}</p><nav className="auth-links"><Link href={returnTo}>{returnTo === "/checkout" ? "Back to checkout" : "Back to addresses"}</Link></nav></>;
 
   return <>
     {notice && <p className="auth-notice" role="status">{notice}</p>}
@@ -114,6 +129,6 @@ export function AddressForm({ id }: { id?: string }) {
       <button className="auth-button" type="submit" disabled={busy}>{busy ? "Please wait…" : "Save address"}</button>
     </form>
     <p role="alert" className="auth-error">{error}</p>
-    <nav className="auth-links" aria-label="Account options"><Link href="/account/addresses">Back to addresses</Link></nav>
+    <nav className="auth-links" aria-label="Account options"><Link href={returnTo}>{returnTo === "/checkout" ? "Back to checkout" : "Back to addresses"}</Link></nav>
   </>;
 }

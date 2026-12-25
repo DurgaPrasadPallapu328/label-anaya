@@ -8,8 +8,8 @@ import { Icon } from "@/components/ui/icon";
 import { CartProductImage } from "./cart-product-image";
 import { CartRemovalDialog } from "./cart-removal-dialog";
 import "./cart-drawer.css";
-import { useRouter } from "next/navigation";
 import { useSession } from "@/components/auth/session-provider";
+import { navigateWithBrandLoader } from "@/components/ui/navigation-brand-loader";
 
 const styles = {
   "drawer": "cart-drawer-panel",
@@ -32,7 +32,6 @@ const styles = {
 export function CartDrawer() {
   const { items, hydrated, persistent, itemCount, subtotalPaise, pending, error } = useCart();
   const { user } = useSession();
-  const router = useRouter();
   const panel = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const productList = useRef<HTMLDivElement>(null);
@@ -92,7 +91,7 @@ export function CartDrawer() {
             <div><dt>Shipping</dt><dd className={styles.note}>At checkout</dd></div>
             <div className={styles.total}><dt>Estimated Total</dt><dd><strong>{formatCartMoney(subtotal)}</strong></dd></div>
           </dl>
-          <button type="button" disabled={pending || items.some(item => item.needsAttention || item.quantity > getCartQuantityLimit(item.product))} onClick={() => { panel.current?.close(); router.push(!user ? "/login?returnTo=%2Fcheckout" : user.emailVerified ? "/checkout" : "/account"); }} className={styles.primary} aria-describedby={`${titleId}-checkout`}><Icon name="bag" />Proceed to Checkout</button>
+          <button type="button" disabled={pending || items.some(item => item.needsAttention || item.quantity > getCartQuantityLimit(item.product))} onClick={() => { panel.current?.close(); navigateWithBrandLoader(!user ? "/login?returnTo=%2Fcheckout" : user.emailVerified ? "/checkout" : "/account"); }} className={styles.primary} aria-describedby={`${titleId}-checkout`}><Icon name="bag" />Proceed to Checkout</button>
           <p id={`${titleId}-checkout`} className={styles.note}>{user && !user.emailVerified ? "Verify your email in My Account before checkout." : "Prices and availability will be confirmed at checkout."}</p>
         </footer>}
       </div>

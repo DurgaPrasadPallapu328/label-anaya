@@ -2,15 +2,14 @@
 
 import { cartActions, useCart } from "@/lib/cart/store";
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useSession } from "@/components/auth/session-provider";
+import { navigateWithBrandLoader } from "@/components/ui/navigation-brand-loader";
 import { CartView } from "./cart-view";
 import { CartRemovalDialog } from "./cart-removal-dialog";
 
 export function CartClient() {
   const { items, hydrated, persistent, itemCount, subtotalPaise, pending, error } = useCart();
   const { user } = useSession();
-  const router = useRouter();
   const [pendingRemoval, setPendingRemoval] = useState<string | null>(null);
   const removalTrigger = useRef<HTMLButtonElement | null>(null);
 
@@ -33,7 +32,7 @@ export function CartClient() {
       <CartView
         items={items}
         itemCount={itemCount} subtotalPaise={subtotalPaise} pending={pending}
-        onCheckout={() => router.push(!user ? "/login?returnTo=%2Fcheckout" : user.emailVerified ? "/checkout" : "/account")}
+        onCheckout={() => navigateWithBrandLoader(!user ? "/login?returnTo=%2Fcheckout" : user.emailVerified ? "/checkout" : "/account")}
         checkoutMessage={user && !user.emailVerified ? "Verify your email in My Account before checkout." : undefined}
         onClear={() => { if (window.confirm("Clear your entire cart?")) void cartActions.clearCart().catch(() => {}); }}
         onQuantityChange={(id, quantity) => { void cartActions.updateQuantity(id, quantity).catch(() => {}); }}

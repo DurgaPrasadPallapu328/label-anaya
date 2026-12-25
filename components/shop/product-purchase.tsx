@@ -4,7 +4,7 @@ import { WishlistHeart } from "@/components/shop/wishlist-controls";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { holdCartBadge } from "@/lib/cart/badge";
 import { useCartFlight } from "@/components/cart/use-cart-flight";
-import { useRouter } from "next/navigation";
+import { navigateWithBrandLoader } from "@/components/ui/navigation-brand-loader";
 import type { Product } from "@/lib/products";
 import { preparePurchase } from "@/lib/product-purchase";
 import { cartActions, useCart } from "@/lib/cart/store";
@@ -14,7 +14,6 @@ import { useSession } from "@/components/auth/session-provider";
 
 export function ProductPurchase({ product }: { product: Product }) {
   const id = useId();
-  const router = useRouter();
   const { user } = useSession();
   const flyToCart = useCartFlight();
   const cart = useCart();
@@ -43,7 +42,7 @@ export function ProductPurchase({ product }: { product: Product }) {
         const lines = [{ id: getProductKey(selected), product: selected, quantity: Number(quantity) }];
         buildCheckoutRequest(lines);
         await cartActions.addToCart(selected, Number(quantity));
-        router.push(user ? "/checkout" : "/login?returnTo=%2Fcheckout");
+        navigateWithBrandLoader(user ? "/checkout" : "/login?returnTo=%2Fcheckout");
       } else {
         const existing = cart.items.find((line) => getProductKey(line.product) === getProductKey(selected));
         if (!existing && cart.items.length >= MAX_CART_LINES) throw new Error("Your shopping bag is full.");

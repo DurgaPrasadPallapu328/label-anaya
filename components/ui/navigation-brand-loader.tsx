@@ -1,12 +1,28 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTransition, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useTransition, type MouseEvent, type ReactNode } from "react";
 import { BrandLoader } from "./brand-loader";
+
+export const brandNavigateEvent = "label-anaya:navigate";
+
+export function navigateWithBrandLoader(href: string) {
+  window.dispatchEvent(new CustomEvent(brandNavigateEvent, { detail: href }));
+}
 
 export function NavigationBrandLoader({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    const go = (event: Event) => {
+      const href = (event as CustomEvent<unknown>).detail;
+      if (typeof href !== "string" || !href.startsWith("/")) return;
+      startTransition(() => router.push(href));
+    };
+    window.addEventListener(brandNavigateEvent, go);
+    return () => window.removeEventListener(brandNavigateEvent, go);
+  }, [router, startTransition]);
 
   function navigate(event: MouseEvent<HTMLDivElement>) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
