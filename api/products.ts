@@ -25,7 +25,7 @@ export function parseProducts(body: unknown): Product[] {
     const sizes = records({ data: item.variants ?? [] }).map(variant => {
       const stock = variant.stockQuantity;
       const maxQuantity = typeof stock === "number" && Number.isSafeInteger(stock) && stock >= 0
-        ? stock : undefined;
+        ? stock : stock === null && item.availability !== "made_to_order" ? 0 : undefined;
       return {
         variantId: required(variant.id),
         size: required(variant.size),
@@ -38,7 +38,8 @@ export function parseProducts(body: unknown): Product[] {
       id: required(item.id), slug: required(item.slug), name,
       categoryName: required(item.categoryName), categorySlug: required(item.categorySlug),
       price: price / 100, sizes, images,
-      available: item.availability !== "out_of_stock",
+      availability: optional(item.availability),
+      available: !["out_of_stock", "unavailable"].includes(String(item.availability)),
       image: images[0]?.src ?? "/images/product-placeholder.svg",
       description: optional(item.description), fabric: optional(item.fabric),
       careInstructions: optional(item.careInstructions), fit: optional(item.fit),

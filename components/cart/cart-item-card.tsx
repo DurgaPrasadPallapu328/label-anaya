@@ -1,3 +1,4 @@
+import { WishlistHeart } from "@/components/shop/wishlist-controls";
 import { Icon } from "@/components/ui/icon";
 import { formatCartMoney, getCartQuantityLimit, type CartLine } from "@/lib/cart/domain";
 import { CartProductImage } from "./cart-product-image";
@@ -41,6 +42,7 @@ export function CartItemCard({ item, pending = false, onQuantityChange, onRemove
               </button>
             </div>
           </div>
+    <WishlistHeart id={product.productId} name={product.name} />
           <CartRemoveControl productName={product.name} onRequestRemoval={(trigger) => onRemove(item.id, trigger)} />
         </div>
       </div>

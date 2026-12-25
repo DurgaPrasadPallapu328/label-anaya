@@ -1,0 +1,116 @@
+import { createRequire } from 'node:module';
+import { randomUUID } from 'node:crypto';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+const require = createRequire(import.meta.url);
+require('./helpers/load-typescript.cjs');
+const { connectWishlist, toggleWishlist, clearWishlist, fetchWishlist, wishlistSnapshot: read } = require('../lib/wishlist.ts');
+const key = 'label-anaya:wishlist:v1';
+const data = new Map();
+Object.defineProperty(globalThis, 'localStorage', {value: {
+  getItem: k => data.get(k) ?? null, setItem: (k,v) => data.set(k,v), removeItem: k => data.delete(k)
+}});
+test('guest persistence, removal and clear use unique product IDs', async () => {
+  const id = randomUUID();
+  await connectWishlist('guest');
+  await toggleWishlist(id);
+  await connectWishlist('');
+  await connectWishlist('guest');
+  assert.deepEqual(Array.from(read().ids), [id]);
+  await toggleWishlist(id);
+  assert.equal(read().ids.size, 0);
+  await toggleWishlist(id);
+  await clearWishlist();
+  assert.equal(data.has(key), false);
+});
+test('merge checkpoints 500 IDs, protects failed batch from account switches and retries without replacing account saves', async t => {
+  const ids = Array.from({length:501}, () => randomUUID());
+  const existing = randomUUID();
+  data.set(key, JSON.stringify([...ids, ids[0]]));
+  const batches = [];
+  t.mock.method(globalThis,'fetch', async (url, init) => {
+    if (url.endsWith('/merge')) {
+      const batch = JSON.parse(init.body).productIds;
+      batches.push(batch.length);
+      if (batches.length === 2) throw Error();
+      return Response.json({addedCount:batch.length, skippedProductIds:[]});
+    }
+    return Response.json({productIds:read().owner === 'a' ? [existing,...ids.slice(0,batches.length === 2 ? 500 : 501)] : [],items:[]});
+  });
+  await connectWishlist('a');
+  assert.deepEqual(JSON.parse(data.get(key)), [ids[500]]);
+  assert.ok(read().error);
+  await connectWishlist('b');
+  assert.equal(read().ids.size,0);
+  await connectWishlist('a');
+  assert.equal(read().ids.size,502);
+  assert.deepEqual(batches,[500,1,1]);
+  assert.equal(data.has(key),false);
+});
+test('duplicate saves succeed, network failures roll back and 204 deletes require no JSON', async t => {
+  const id = randomUUID();
+  let saves = 0;
+  t.mock.method(globalThis,'fetch',async (url,init) => {
+    if (init.method === 'GET') return Response.json({productIds:saves ? [id] : [],items:[]});
+    if (init.method === 'POST') {
+      saves++;
+      assert.deepEqual(JSON.parse(init.body),{productId:id});
+      return Response.json({productId:id,added:false});
+    }
+    if (saves === 1) throw Error();
+    return new Response(null,{status:204});
+  });
+  await connectWishlist('c');
+  await Promise.all([toggleWishlist(id),toggleWishlist(id)]);
+  assert.equal(saves,1);
+  await toggleWishlist(id);
+  assert.ok(read().ids.has(id) && read().error);
+  saves++;
+  await toggleWishlist(id);
+  assert.equal(read().ids.size,0);
+  await fetchWishlist();
+  await clearWishlist();
+  assert.equal(read().ids.size,0);
+  assert.equal(data.has(key),false);
+});
+test('stale responses are ignored and active 401 expires the session', async t => {
+  const started = Promise.withResolvers();
+  const response = Promise.withResolvers();
+  globalThis.window = new EventTarget();
+  let expired = false;
+  window.addEventListener('label-anaya:session-expired',()=>{expired=true;});
+  t.mock.method(globalThis,'fetch', async () => { started.resolve(); return response.promise; });
+  const loading = connectWishlist('d');
+  await started.promise;
+  await connectWishlist('guest');
+  response.resolve(new Response(null,{status:401}));
+  await loading;
+  assert.equal(expired,false);
+  await connectWishlist('e');
+  assert.equal(expired,true);
+});
+test('wishlist proxy forwards bearer auth, strips account fields and handles empty deletes', async t => {
+  const route = require('../app/api/users/wishlist/[[...parts]]/route.ts');
+  const id = randomUUID();
+  const token = 'f'.repeat(64);
+  const calls = [];
+  t.mock.method(globalThis,'fetch', async (url, init) => {
+    calls.push({url, ...init});
+    return init.method === 'DELETE' ? new Response(null,{status:204}) : Response.json({productId:id,added:true},{status:201});
+  });
+  function send(method, parts, body) {
+    const origin = 'http://localhost:3000';
+    return route[method](new Request(origin + '/api/users/wishlist', {
+      method, headers:{origin, cookie:'label-anaya-session='+token,'content-type':'application/json'},
+      body:JSON.stringify(body)
+    }), {params:Promise.resolve({parts})});
+  }
+  assert.equal((await send('POST',[],{productId:id,userId:randomUUID()})).status,201);
+  assert.deepEqual(JSON.parse(calls[0].body),{productId:id});
+  assert.equal(calls[0].headers.Authorization,'Bearer '+token);
+  assert.equal((await send('DELETE',[id])).status,204);
+  assert.ok(calls[1].url.endsWith('/api/users/wishlist/'+id));
+  assert.equal((await send('DELETE',[])).status,204);
+  assert.equal((await send('POST',['merge'],{productIds:Array(501).fill(id)})).status,400);
+  assert.equal(calls.length,3);
+});

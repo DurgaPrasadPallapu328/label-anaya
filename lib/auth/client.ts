@@ -7,7 +7,7 @@ export class AuthError extends Error {
 type AuthResult = { user?: Customer; verification?: string; emailVerified?: boolean; message?: string };
 let queue: Promise<unknown> = Promise.resolve();
 
-async function withCustomerAuthLock<T>(perform: () => Promise<T>): Promise<T> {
+export async function withCustomerAuthLock<T>(perform: () => Promise<T>): Promise<T> {
   // Cookies are shared by tabs. Serialize reads and mutations until Set-Cookie has
   // been applied, so an old /me 401 cannot clear a more recent login cookie.
   if (typeof navigator !== "undefined" && navigator.locks) return await navigator.locks.request("label-anaya:customer-auth", perform);

@@ -17,6 +17,7 @@ export interface Product {
   categorySlug: string;
   price: number;
   available?: boolean;
+  availability?: string;
   /** Optional genuine original price in INR; price remains the selling price. */
   originalPrice?: number;
   demoDiscount?: boolean;

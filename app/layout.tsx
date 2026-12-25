@@ -1,3 +1,4 @@
+import { WishlistBridge } from "@/components/shop/wishlist-controls";
 import { Header } from "@/components/home/header";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { CartDrawer } from "@/components/cart/cart-drawer";
@@ -21,7 +22,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full">
         <InitialBrandLoader />
-        <SessionProvider><CartSessionBridge /><NavigationBrandLoader>
+        <SessionProvider><CartSessionBridge /><WishlistBridge /><NavigationBrandLoader>
           <a className="skip-link" href="#main-content">Skip to content</a>
           <Header />
           <Suspense fallback={<BrandLoader />}>{children}</Suspense>

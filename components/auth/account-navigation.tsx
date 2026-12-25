@@ -1,5 +1,6 @@
 "use client";
 
+import { useWishlist } from "@/lib/wishlist";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -10,6 +11,7 @@ import "./auth.css";
 
 export function AccountNavigation({ mobile = false }: { mobile?: boolean }) {
   const { user, status } = useSession();
+  const { ids } = useWishlist();
   const pathname = usePathname();
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -22,6 +24,6 @@ export function AccountNavigation({ mobile = false }: { mobile?: boolean }) {
   }, [pathname]);
   if (status === "loading") return mobile ? <span className="drawer-link" role="status">Checking account…</span> : <button className="icon-button" disabled aria-label="Checking account"><Icon name="account" /></button>;
   if (!user) return <Link href={status === "error" ? "/account" : "/login"} className={mobile ? "drawer-link" : "icon-button"} aria-label={mobile ? undefined : "Your account"}>{mobile ? "Your account" : <Icon name="account" />}</Link>;
-  const links = <><p className={mobile ? "drawer-link" : "text-olive"}>Hello, {user.firstName}</p><Link className={mobile ? "drawer-link" : undefined} href="/account">My Account</Link><Link className={mobile ? "drawer-link" : undefined} href="/account/orders">My Orders</Link><Link className={mobile ? "drawer-link" : undefined} href="/account/change-password">Change Password</Link><LogoutButton className={mobile ? "drawer-link text-left" : undefined} /></>;
+  const links = <><p className={mobile ? "drawer-link" : "text-olive"}>Hello, {user.firstName}</p><Link className={mobile ? "drawer-link" : undefined} href="/account">My Account</Link>{!mobile && <Link href="/wishlist">Wishlist ({ids.size})</Link>}<Link className={mobile ? "drawer-link" : undefined} href="/account/orders">My Orders</Link><Link className={mobile ? "drawer-link" : undefined} href="/account/change-password">Change Password</Link><LogoutButton className={mobile ? "drawer-link text-left" : undefined} /></>;
   return mobile ? <>{links}</> : <details className="account-menu" ref={menu}><summary className="icon-button" aria-label="Your account"><Icon name="account" /></summary><div className="account-menu-panel">{links}</div></details>;
 }

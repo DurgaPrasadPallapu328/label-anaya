@@ -1,56 +1,131 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useSession } from "@/components/auth/session-provider";
+import { withCustomerAuthLock } from "./auth/client";
+import { messages, uuid, wishlistRequest, WishlistError, type SavedProduct } from "./wishlist-api";
 
-const storageKey = "label-anaya:wishlist:v1";
-const empty: readonly string[] = [];
-let ids: readonly string[] = empty;
-let hydrated = false;
+const key = "label-anaya:wishlist:v1";
+const claim = key + ":merge-owner";
 const listeners = new Set<() => void>();
-
-export function parseWishlist(raw: string | null): readonly string[] {
+const initial = { owner: "", ids: new Set<string>(), items: [] as SavedProduct[], busy: false, ready: false, error: "", notice: "" };
+let state = initial;
+let generation = 0;
+function publish(change: Partial<typeof state>) {
+  state = { ...state, ...change };
+  listeners.forEach(fn => fn());
+}
+function subscribe(fn: () => void) {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+export function parseWishlist(raw: string | null): string[] {
   try {
-    const data: unknown = JSON.parse(raw ?? "[]");
-    return Array.isArray(data) ? [...new Set(data.filter((id): id is string => typeof id === "string" && id.trim().length > 0))] : [];
+    const data = JSON.parse(raw || "[]");
+    return Array.isArray(data) ? Array.from(new Set<string>(data.filter(id => typeof id === "string" && uuid.test(id)).map(id => id.toLowerCase()))) : [];
   } catch { return []; }
 }
-
-function snapshot() {
-  if (!hydrated && typeof window !== "undefined") {
-    try { ids = parseWishlist(window.localStorage.getItem(storageKey)); } catch { ids = empty; }
-    hydrated = true;
+function guest() {
+  return parseWishlist(localStorage.getItem(key));
+}
+function save(ids: Set<string>) {
+  if (ids.size) localStorage.setItem(key, JSON.stringify(Array.from(ids)));
+  else localStorage.removeItem(key);
+}
+function failure(error: unknown) {
+  return error instanceof WishlistError ? error.message : "Could not update your wishlist. Check your connection and try again.";
+}
+function expired(error: unknown) {
+  if (error instanceof WishlistError && error.message === messages[401]) {
+    window.dispatchEvent(new Event("label-anaya:session-expired"));
   }
-  return ids;
 }
-function onStorage(event: StorageEvent) {
-  if (event.key !== storageKey && event.key !== null) return;
-  ids = parseWishlist(event.newValue);
-  hydrated = true;
-  listeners.forEach((notify) => notify());
+export function connectWishlist(owner: string) {
+  if (state.owner === owner) return;
+  generation++;
+  publish({ ...initial, owner });
+  if (owner) return fetchWishlist();
 }
-function subscribe(notify: () => void) {
-  listeners.add(notify);
-  if (listeners.size === 1) window.addEventListener("storage", onStorage);
-  return () => {
-    listeners.delete(notify);
-    if (listeners.size === 0) window.removeEventListener("storage", onStorage);
-  };
+export function wishlistSnapshot() { return state; }
+export async function fetchWishlist() {
+  if (!state.owner || state.busy) return;
+  const version = generation;
+  const owner = state.owner;
+  if (owner === "guest") {
+    try { publish({ ids: new Set(guest()), ready: true, error: "" }); }
+    catch { publish({ ready: true, error: "Browser storage is unavailable. Enable storage to save favourites." }); }
+    return;
+  }
+  publish({ busy: true, error: "" });
+  try {
+    await withCustomerAuthLock(async () => {
+      if (version !== generation) return;
+      let warning = "";
+      let skipped = 0;
+      try {
+        const pending = guest();
+        if (pending.length && (!localStorage.getItem(claim) || localStorage.getItem(claim) === owner)) {
+          localStorage.setItem(claim, owner);
+          while (pending.length) {
+            const productIds = pending.splice(0, 500);
+            const result = await wishlistRequest("POST", "/merge", { productIds });
+            if (version !== generation) return;
+            skipped += result.skippedProductIds.length;
+            const remaining = new Set(guest());
+            productIds.forEach(id => remaining.delete(id));
+            save(remaining);
+          }
+          localStorage.removeItem(claim);
+        }
+      } catch (error) {
+        if (version !== generation) return;
+        if (error instanceof WishlistError && error.message === messages[401]) throw error;
+        warning = "Some guest favourites could not be synced. Retry to finish saving them.";
+      }
+      const data: { productIds: string[]; items: SavedProduct[] } = await wishlistRequest("GET");
+      if (version !== generation) return;
+      publish({ ids: new Set(data.productIds), items: data.items.sort((a,b) => Date.parse(b.addedAt) - Date.parse(a.addedAt)),
+        ready: true, error: warning, notice: skipped ? "Some unavailable products could not be saved." : "" });
+    });
+  } catch (error) {
+    if (version === generation) { publish({ error: failure(error) }); expired(error); }
+  } finally { if (version === generation) publish({ busy: false }); }
 }
-
-/** Replace IDs with an authoritative account response when a backend is ready. */
-export function replaceWishlist(next: readonly string[]) {
-  ids = parseWishlist(JSON.stringify(next));
-  hydrated = true;
-  try { window.localStorage.setItem(storageKey, JSON.stringify(ids)); } catch { /* Remain usable in this tab when storage is blocked. */ }
-  listeners.forEach((notify) => notify());
+async function change(id?: string) {
+  if (!state.ready || state.busy || (id !== undefined && !uuid.test(id))) return;
+  const version = generation;
+  const before = state.ids;
+  const adding = id && !before.has(id);
+  const ids = new Set(id ? Array.from(before) : []);
+  if (id) { if (adding) ids.add(id); else ids.delete(id); }
+  publish({ ids, busy: true, notice: "", error: "" });
+  try {
+    if (state.owner === "guest") {
+      save(ids);
+      if (!ids.size) localStorage.removeItem(claim);
+    } else {
+      await withCustomerAuthLock(async () => {
+        if (version !== generation) return;
+        if (adding) await wishlistRequest("POST", "", { productId: id });
+        else await wishlistRequest("DELETE", id ? "/" + id : "");
+      });
+    }
+    if (version !== generation) return;
+    publish({ busy: false, notice: adding ? "Saved to wishlist" : id ? "Removed from wishlist" : "Wishlist cleared",
+      items: state.items.filter(item => ids.has(item.productId)) });
+    if (adding && state.owner !== "guest") await fetchWishlist();
+  } catch (error) {
+    if (version !== generation) return;
+    publish({ ids: before, busy: false, error: failure(error) });
+    expired(error);
+  }
 }
-
-export function toggleWishlist(id: string) {
-  if (!id.trim()) return;
-  const current = snapshot();
-  replaceWishlist(current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
-}
-
+export const toggleWishlist = (id: string) => change(id);
+export const clearWishlist = () => change();
+export function notifyWishlist(notice: string) { publish({ notice }); }
 export function useWishlist() {
-  return useSyncExternalStore(subscribe, snapshot, () => empty);
+  const { status, user } = useSession();
+  const owner = status === "guest" ? "guest" : user?.id || "";
+  const current = useSyncExternalStore(subscribe, wishlistSnapshot, () => initial);
+  return current.owner === owner ? current : initial;
 }
