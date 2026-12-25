@@ -38,6 +38,7 @@ export function parseProducts(body: unknown): Product[] {
       id: required(item.id), slug: required(item.slug), name,
       categoryName: required(item.categoryName), categorySlug: required(item.categorySlug),
       price: price / 100, sizes, images,
+      available: item.availability !== "out_of_stock",
       image: images[0]?.src ?? "/images/product-placeholder.svg",
       description: optional(item.description), fabric: optional(item.fabric),
       careInstructions: optional(item.careInstructions), fit: optional(item.fit),

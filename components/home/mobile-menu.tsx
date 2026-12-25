@@ -5,14 +5,13 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { navigationCategories } from "@/lib/categories";
-import { getCartItemCount } from "@/lib/cart/domain";
 import { useCart } from "@/lib/cart/store";
 import { openCartDrawer } from "@/lib/cart/drawer";
 import { AccountNavigation } from "@/components/auth/account-navigation";
 
 export function MobileMenu() {
   const pathname = usePathname();
-  const { items } = useCart();
+  const { itemCount } = useCart();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const openBagAfterClose = useRef(false);
@@ -52,7 +51,7 @@ export function MobileMenu() {
             <div className="my-3 border-t border-olive/20" />
             <Link href="/wishlist" aria-current={pathname === "/wishlist" ? "page" : undefined} className="drawer-link">Wishlist</Link>
             <AccountNavigation mobile />
-            <button type="button" aria-haspopup="dialog" className="drawer-link text-left" onClick={() => { openBagAfterClose.current = true; dialog.current?.close(); }}>Shopping bag ({getCartItemCount(items)})</button>
+            <button type="button" aria-haspopup="dialog" className="drawer-link text-left" onClick={() => { openBagAfterClose.current = true; dialog.current?.close(); }}>Shopping bag ({itemCount})</button>
           </nav>
         </div>
       </dialog>

@@ -25,14 +25,16 @@ test('starts empty and adds only explicit products, preserving minor-unit totals
   assert.equal(formatCartMoney(169950), '₹1,699.50');
 });
 
-test('merges the same variant and size while preserving different selections', () => {
+test('merges the same variant and keeps different variant IDs separate', () => {
   const items = addCartItem([line], product, 2);
   assert.equal(items.length, 1);
   assert.equal(items[0].id, 'line-1');
   assert.equal(items[0].quantity, 3);
   const sizes = addCartItem(items, { ...product, size: 'M' });
+  assert.equal(sizes.length, 1);
+  assert.equal(sizes[0].quantity, 4);
   const variants = addCartItem(sizes, { ...product, variantId: 'catalog-variant' });
-  assert.equal(variants.length, 3);
+  assert.equal(variants.length, 2);
   assert.equal(getCartItemCount(variants), 5);
 });
 

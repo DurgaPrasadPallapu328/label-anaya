@@ -3,6 +3,7 @@ import { MAX_CART_QUANTITY, type CartProduct } from "./cart/domain";
 
 export function preparePurchase(product: Product, size: string, quantity: number): CartProduct {
   const options = product.sizes ?? [];
+  if (product.available === false) throw new Error("This product is currently unavailable.");
   const option = options.find((option) => option.size === size && option.enabled);
   if (options.length && !option) throw new Error("Please choose an available size.");
   const limit = Math.min(MAX_CART_QUANTITY, option?.maxQuantity ?? MAX_CART_QUANTITY);
@@ -11,10 +12,11 @@ export function preparePurchase(product: Product, size: string, quantity: number
     productId: product.id,
     variantId: option?.variantId ?? null,
     name: product.name,
+    slug: product.slug,
     size: options.length ? size : null,
     unitPriceMinor: Math.round(product.price * 100),
     currency: "INR",
     imageUrl: product.images?.[0]?.src ?? product.image,
-    availability: { status: "unknown", ...(option?.maxQuantity !== undefined ? { maxQuantity: option.maxQuantity } : {}) },
+    availability: { status: "available", ...(option?.maxQuantity !== undefined ? { maxQuantity: option.maxQuantity } : {}) },
   };
 }

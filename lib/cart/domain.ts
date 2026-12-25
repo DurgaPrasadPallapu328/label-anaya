@@ -5,6 +5,7 @@ export interface CartProduct {
   productId: string;
   variantId?: string | null;
   name: string;
+  slug?: string;
   size?: string | null;
   unitPriceMinor: number;
   currency: "INR";
@@ -19,6 +20,8 @@ export interface CartLine {
   id: string;
   product: CartProduct;
   quantity: number;
+  lineTotalPaise?: number;
+  needsAttention?: boolean;
 }
 
 export const MAX_CART_QUANTITY = 99;
@@ -68,7 +71,7 @@ export function getCartSubtotal(items: readonly CartLine[]) {
 }
 
 export function getProductKey(product: CartProduct) {
-  return JSON.stringify([product.productId, product.variantId ?? null, product.size ?? null]);
+  return JSON.stringify([product.productId, product.variantId ?? null]);
 }
 
 export function addCartItem(items: readonly CartLine[], product: CartProduct, quantity = 1): CartLine[] {
@@ -125,6 +128,7 @@ export function parseCartLines(value: unknown): CartLine[] {
       productId: product.productId,
       variantId: (product.variantId as string | null | undefined) ?? null,
       name: product.name,
+      ...(typeof product.slug === "string" && product.slug.trim() ? { slug: product.slug } : {}),
       size: (product.size as string | null | undefined) ?? null,
       unitPriceMinor: product.unitPriceMinor as number,
       currency: "INR",

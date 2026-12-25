@@ -16,6 +16,7 @@ export interface Product {
   garmentLength?: string;
   categorySlug: string;
   price: number;
+  available?: boolean;
   /** Optional genuine original price in INR; price remains the selling price. */
   originalPrice?: number;
   demoDiscount?: boolean;

@@ -8,6 +8,7 @@ import { safeReturnTo, validateAuth } from "@/lib/auth/validation";
 import type { AuthAction, FieldErrors } from "@/lib/auth/types";
 import { FormField, type Field } from "./form-field";
 import { useSession } from "./session-provider";
+import { cartActions } from "@/lib/cart/store";
 import { useCooldown } from "./use-cooldown";
 
 type FormAction = Extract<AuthAction, "login" | "register" | "forgot-password" | "reset-password" | "change-password" | "verify-email">;
@@ -62,6 +63,8 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
       form.reset();
       if (action === "login" && result.user) {
         session.setCustomer(result.user);
+        try { await cartActions.setAccount(result.user.id); }
+        catch { setError("Signed in, but your bag could not be merged. Your saved items are safe; open the bag to try again."); }
         router.replace(safeReturnTo(search.get("returnTo")));
       } else if (action === "register") {
         setSuccess(result.verification === "unavailable" ? "Your account has been created, but we could not send the verification email. Sign in to request another email from My Account." : "Your account has been created. Check your inbox for a verification link, then sign in. You can also sign in before verifying your email.");

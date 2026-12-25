@@ -2,11 +2,15 @@
 
 import { cartActions, useCart } from "@/lib/cart/store";
 import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useSession } from "@/components/auth/session-provider";
 import { CartView } from "./cart-view";
 import { CartRemovalDialog } from "./cart-removal-dialog";
 
 export function CartClient() {
-  const { items, hydrated, persistent } = useCart();
+  const { items, hydrated, persistent, itemCount, subtotalPaise, pending, error } = useCart();
+  const { user } = useSession();
+  const router = useRouter();
   const [pendingRemoval, setPendingRemoval] = useState<string | null>(null);
   const removalTrigger = useRef<HTMLButtonElement | null>(null);
 
@@ -25,9 +29,14 @@ export function CartClient() {
   return (
     <>
       {!persistent && <p className="cart-storage-note" role="status">Your bag is available in this tab. Reloading may clear it.</p>}
+      {error && <p role="alert" className="cart-availability">{error} <button type="button" className="underline" onClick={() => void cartActions.mergeGuestCart().then(() => cartActions.fetchCart()).catch(() => {})}>Try again</button></p>}
       <CartView
         items={items}
-        onQuantityChange={cartActions.setQuantity}
+        itemCount={itemCount} subtotalPaise={subtotalPaise} pending={pending}
+        onCheckout={() => router.push(!user ? "/login?returnTo=%2Fcheckout" : user.emailVerified ? "/checkout" : "/account")}
+        checkoutMessage={user && !user.emailVerified ? "Verify your email in My Account before checkout." : undefined}
+        onClear={() => { if (window.confirm("Clear your entire cart?")) void cartActions.clearCart().catch(() => {}); }}
+        onQuantityChange={(id, quantity) => { void cartActions.updateQuantity(id, quantity).catch(() => {}); }}
         onRemove={(id, trigger) => {
           removalTrigger.current = trigger ?? null;
           setPendingRemoval(id);
@@ -35,7 +44,7 @@ export function CartClient() {
       />
       <CartRemovalDialog
         item={items.find((item) => item.id === pendingRemoval) ?? null}
-        onConfirm={cartActions.removeItem}
+        onConfirm={(id) => { void cartActions.removeFromCart(id).catch(() => {}); }}
         onDismiss={dismissRemoval}
       />
       <p className="sr-only" role="status" aria-live="polite">

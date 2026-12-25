@@ -6,6 +6,7 @@ import { InitialBrandLoader } from "@/components/ui/initial-brand-loader";
 import { NavigationBrandLoader } from "@/components/ui/navigation-brand-loader";
 import { Suspense } from "react";
 import { SessionProvider } from "@/components/auth/session-provider";
+import { CartSessionBridge } from "@/components/cart/cart-session-bridge";
 import type { Metadata } from "next";
 import "./globals.css";
 
@@ -20,7 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full">
         <InitialBrandLoader />
-        <SessionProvider><NavigationBrandLoader>
+        <SessionProvider><CartSessionBridge /><NavigationBrandLoader>
           <a className="skip-link" href="#main-content">Skip to content</a>
           <Header />
           <Suspense fallback={<BrandLoader />}>{children}</Suspense>

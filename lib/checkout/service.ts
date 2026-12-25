@@ -1,0 +1,115 @@
+import { getProductImageUrl } from "@/lib/cart/domain";
+
+type Row = Record<string, unknown>;
+const row = (value: unknown): Row => value && typeof value === "object" && !Array.isArray(value) ? value as Row : {};
+const text = (value: unknown): string => typeof value === "string" ? value.trim() : "";
+const amount = (value: unknown): number | null => Number.isSafeInteger(value) && Number(value) >= 0 ? Number(value) : null;
+function entity(value: unknown, key: "preview" | "order") {
+  const outer = row(value);
+  const data = outer.data ?? outer;
+  const nested = row(data)[key];
+  return row(nested ?? data);
+}
+
+export type DeliveryAddress = { id: string; recipientName: string; phone: string; lines: string[] };
+export type OrderItem = { id: string; name: string; sku: string; size: string; quantity: number; imageUrl: string | null; unitPricePaise: number | null; lineTotalPaise: number | null };
+export type StatusEntry = { status: string; at: string };
+export type Cancellation = { reason: string; cancelledAt: string; actorRole: string };
+export type Refund = { status: string; simulated: boolean; amountPaise: number | null; refundedAt: string };
+export type Preview = { previewId: string; addressId: string; address: DeliveryAddress; items: OrderItem[]; subtotalPaise: number; shippingPaise: number; discountPaise: number; totalPaise: number };
+export type Order = { id: string; orderNumber: string; createdAt: string; status: string; itemCount: number | null; totalPaise: number | null; subtotalPaise: number | null; shippingPaise: number | null; discountPaise: number | null; paymentStatus: string; paymentMethod: string; paymentSimulated: boolean; address: DeliveryAddress | null; items: OrderItem[]; statusHistory: StatusEntry[]; cancellation: Cancellation | null; refund: Refund | null };
+export type OrderPage = { orders: Order[]; page: number; totalPages: number; total: number };
+
+function parseAddress(value: unknown): DeliveryAddress | null {
+  const address = row(value);
+  const lines = [address.addressLine1 ?? address.line1, address.addressLine2 ?? address.line2, address.landmark, [address.city, address.state, address.postalCode].filter(Boolean).join(", "), address.country].map(text).filter(Boolean);
+  if (!lines.length && typeof value === "string") lines.push(value);
+  if (!lines.length) return null;
+  return { id: text(address.id ?? address.addressId), recipientName: text(address.recipientName ?? address.name), phone: text(address.phone), lines };
+}
+function parseItems(value: unknown): OrderItem[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((value, index) => {
+    const item = row(value); const product = row(item.product); const quantity = amount(item.quantity);
+    return { id: text(item.id ?? item.productId) || String(index), name: text(item.name ?? item.productName ?? product.name) || "Product", sku: text(item.sku ?? product.sku),
+      size: text(item.size ?? product.size), quantity: quantity ?? 0,
+      imageUrl: getProductImageUrl(text(item.imageUrl ?? product.imageUrl)),
+      unitPricePaise: amount(item.unitPricePaise ?? item.unitPriceMinor ?? product.unitPriceMinor),
+      lineTotalPaise: amount(item.lineTotalPaise ?? item.lineTotalMinor), };
+  });
+}
+export function parsePreview(value: unknown): Preview {
+  const preview = entity(value, "preview");
+  const address = parseAddress(preview.deliveryAddress ?? preview.shippingAddress ?? preview.address);
+  const previewId = text(preview.previewId ?? preview.id);
+  const addressId = text(preview.addressId) || address?.id || "";
+  const totals = row(preview.totals ?? preview.pricing);
+  const subtotalPaise = amount(preview.subtotalPaise ?? totals.subtotalPaise);
+  const shippingPaise = amount(preview.shippingPaise ?? preview.shippingChargePaise ?? preview.shippingFeePaise ?? totals.shippingPaise ?? totals.shippingChargePaise);
+  const discountPaise = amount(preview.discountPaise ?? preview.discountAmountPaise ?? totals.discountPaise);
+  const totalPaise = amount(preview.totalPaise ?? preview.finalTotalPaise ?? preview.grandTotalPaise ?? totals.totalPaise ?? totals.finalTotalPaise);
+  const items = parseItems(preview.items);
+  if (!previewId || !addressId || !address || !items.length || subtotalPaise === null || shippingPaise === null || discountPaise === null || totalPaise === null) throw new Error("Unable to read the checkout preview. Please try again.");
+  return { previewId, addressId, address, items, subtotalPaise, shippingPaise, discountPaise, totalPaise };
+}
+export function parseOrder(value: unknown): Order {
+  const order = entity(value, "order");
+  const id = text(order.id ?? order.orderId);
+  const orderNumber = text(order.orderNumber);
+  if (!id || !orderNumber) throw new Error("Unable to read the order confirmation. Please check My Orders.");
+  const history = order.fulfillmentEvents ?? order.statusHistory ?? order.history ?? order.timeline;
+  const payment = row(order.payment);
+  const cancellation = row(order.cancellation);
+  const refund = row(order.refund);
+  const items = parseItems(order.items);
+  return { id, orderNumber, createdAt: text(order.createdAt ?? order.placedAt ?? order.orderDate), status: text(order.fulfillmentStatus ?? order.status),
+    itemCount: amount(order.itemCount) ?? (items.length ? items.reduce((total, item) => total + item.quantity, 0) : null),
+    totalPaise: amount(order.amountPaise ?? order.totalPaise ?? order.finalTotalPaise ?? order.grandTotalPaise ?? row(order.totals).totalPaise),
+    subtotalPaise: amount(order.subtotalPaise), shippingPaise: amount(order.shippingPaise), discountPaise: amount(order.discountPaise),
+    paymentStatus: text(order.paymentStatus ?? payment.status), paymentMethod: text(order.paymentMethod ?? payment.method), paymentSimulated: payment.simulated === true || order.paymentMethod === "dummy_online",
+    address: parseAddress(order.deliveryAddress ?? order.shippingAddress ?? order.address), items,
+    statusHistory: Array.isArray(history) ? history.map(value => ({ status: text(row(value).status), at: text(row(value).createdAt ?? row(value).changedAt ?? row(value).at) })).filter(value => value.status) : [],
+    cancellation: text(cancellation.reason) ? { reason: text(cancellation.reason), cancelledAt: text(cancellation.cancelledAt), actorRole: text(cancellation.actorRole) } : null,
+    refund: text(refund.status) ? { status: text(refund.status), simulated: refund.simulated === true, amountPaise: amount(refund.amountPaise), refundedAt: text(refund.refundedAt) } : null };
+}
+export function parseOrders(value: unknown): Order[] {
+  const outer = row(value);
+  const data = outer.data ?? outer.orders ?? value;
+  const list = Array.isArray(data) ? data : row(data).orders;
+  if (!Array.isArray(list)) throw new Error("Unable to read your orders. Please try again.");
+  return list.map(parseOrder);
+}
+export function parseOrderPage(value: unknown): OrderPage {
+  const outer = row(value);
+  const pagination = row(outer.pagination ?? row(outer.data).pagination);
+  return { orders: parseOrders(value), page: amount(pagination.page) ?? 1, totalPages: amount(pagination.totalPages) ?? 1, total: amount(pagination.total) ?? 0 };
+}
+
+export class CheckoutError extends Error {
+  constructor(message: string, public status: number, public code: string, public uncertain = false) { super(message); Object.setPrototypeOf(this, CheckoutError.prototype); }
+}
+async function call(path: string, method: string, body?: unknown): Promise<unknown> {
+  let response: Response;
+  try { response = await fetch(path, { method, credentials: "same-origin", cache: "no-store", referrerPolicy: "no-referrer",
+    headers: { "Content-Type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(95_000) }); }
+  catch { throw new CheckoutError("The order service did not respond. Please try again.", 0, "TIMEOUT", method === "POST" && path === "/api/orders"); }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 401) window.dispatchEvent(new Event("label-anaya:session-expired"));
+    const code = text(payload.code);
+    const message = code === "ONLINE_PAYMENT_UNAVAILABLE" ? "Test payment is temporarily unavailable. Please try again later." : text(payload.error ?? payload.message) || "Unable to complete this request. Please try again.";
+    throw new CheckoutError(message, response.status, code);
+  }
+  return payload;
+}
+export const checkoutService = {
+  preview: async (addressId: string) => parsePreview(await call("/api/checkout/preview", "POST", { addressId })),
+  placeOrder: async (body: { addressId: string; previewId: string; paymentMethod: "dummy_online" }) => {
+    const response = await call("/api/orders", "POST", body);
+    try { return parseOrder(response); }
+    catch { throw new CheckoutError("The order response could not be confirmed. Check My Orders before retrying.", 0, "UNCONFIRMED", true); }
+  },
+  listOrders: async (page = 1) => parseOrderPage(await call(`/api/orders?page=${page}&limit=10`, "GET")),
+  getOrder: async (id: string) => parseOrder(await call(`/api/orders/${encodeURIComponent(id)}`, "GET")),
+};
+

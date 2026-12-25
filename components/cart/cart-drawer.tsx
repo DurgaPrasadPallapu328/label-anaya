@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { cartActions, useCart } from "@/lib/cart/store";
-import { formatCartMoney, getCartItemCount, getCartQuantityLimit, getCartSubtotal } from "@/lib/cart/domain";
+import { formatCartMoney, getCartQuantityLimit } from "@/lib/cart/domain";
 import { Icon } from "@/components/ui/icon";
 import { CartProductImage } from "./cart-product-image";
 import { CartRemovalDialog } from "./cart-removal-dialog";
 import "./cart-drawer.css";
+import { useRouter } from "next/navigation";
+import { useSession } from "@/components/auth/session-provider";
 
 const styles = {
   "drawer": "cart-drawer-panel",
@@ -28,7 +30,9 @@ const styles = {
 };
 
 export function CartDrawer() {
-  const { items, hydrated, persistent } = useCart();
+  const { items, hydrated, persistent, itemCount, subtotalPaise, pending, error } = useCart();
+  const { user } = useSession();
+  const router = useRouter();
   const panel = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const productList = useRef<HTMLDivElement>(null);
@@ -36,8 +40,8 @@ export function CartDrawer() {
   const removeTrigger = useRef<HTMLButtonElement | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<string | null>(null);
   const titleId = useId();
-  const count = getCartItemCount(items);
-  const subtotal = getCartSubtotal(items);
+  const count = itemCount;
+  const subtotal = subtotalPaise;
 
   useEffect(() => {
     const open = (event: Event) => {
@@ -74,11 +78,12 @@ export function CartDrawer() {
               <CartProductImage imageUrl={item.product.imageUrl} name={item.product.name} />
               <div className={styles.details}><h3>{item.product.name}</h3>{item.product.size && <p className={styles.size}>Size: {item.product.size}</p>}<p className={styles.price}>{formatCartMoney(item.product.unitPriceMinor)}</p>
                 {limit === 0 ? <p className={styles.size}>Currently unavailable</p> : item.quantity > limit && <p className={styles.size}>Please reduce quantity to {limit}.</p>}
-                <div className={styles.actions}><div className={styles.quantity} role="group" aria-label={`Quantity for ${item.product.name}, size ${item.product.size ?? "one size"}`}><button type="button" disabled={item.quantity <= 1 || limit === 0} aria-label={`Decrease quantity for ${item.product.name}`} onClick={() => cartActions.setQuantity(item.id, item.quantity - 1)}><Icon name="minus" /></button><output aria-label={`Current quantity for ${item.product.name}`}>{item.quantity}</output><button type="button" disabled={item.quantity >= limit} aria-label={`Increase quantity for ${item.product.name}`} onClick={() => cartActions.setQuantity(item.id, item.quantity + 1)}><Icon name="plus" /></button></div><button type="button" className="icon-button" aria-label={`Remove ${item.product.name}, size ${item.product.size ?? "one size"}`} onClick={(event) => { removeTrigger.current = event.currentTarget; setPendingRemoval(item.id); }}><Icon name="trash" /></button></div>
+                <div className={styles.actions}><div className={styles.quantity} role="group" aria-label={`Quantity for ${item.product.name}, size ${item.product.size ?? "one size"}`}><button type="button" disabled={pending || item.quantity <= 1 || limit === 0} aria-label={`Decrease quantity for ${item.product.name}`} onClick={() => void cartActions.setQuantity(item.id, item.quantity - 1).catch(() => {})}><Icon name="minus" /></button><output aria-label={`Current quantity for ${item.product.name}`}>{item.quantity}</output><button type="button" disabled={pending || item.quantity >= limit} aria-label={`Increase quantity for ${item.product.name}`} onClick={() => void cartActions.setQuantity(item.id, item.quantity + 1).catch(() => {})}><Icon name="plus" /></button></div><button type="button" className="icon-button" aria-label={`Remove ${item.product.name}, size ${item.product.size ?? "one size"}`} onClick={(event) => { removeTrigger.current = event.currentTarget; setPendingRemoval(item.id); }}><Icon name="trash" /></button></div>
               </div>
             </li>;
           })}</ul>}
           {!persistent && <p role="status" className={styles.note}>Your bag is available in this tab. Reloading may clear it.</p>}
+          {error && <p role="alert" className={styles.note}>{error}</p>}
         </div>
         {!!items.length && <footer className={styles.footer} aria-labelledby={`${titleId}-summary`}>
           <h3 id={`${titleId}-summary`} className="cart-drawer-summary-heading">Order Summary</h3>
@@ -87,11 +92,11 @@ export function CartDrawer() {
             <div><dt>Shipping</dt><dd className={styles.note}>At checkout</dd></div>
             <div className={styles.total}><dt>Estimated Total</dt><dd><strong>{formatCartMoney(subtotal)}</strong></dd></div>
           </dl>
-          <button type="button" disabled className={styles.primary} aria-describedby={`${titleId}-checkout`}><Icon name="bag" />Proceed to Checkout</button>
-          <p id={`${titleId}-checkout`} className={styles.note}>Checkout is coming soon. Prices, shipping, and availability will be confirmed before payment.</p>
+          <button type="button" disabled={pending || items.some(item => item.needsAttention || item.quantity > getCartQuantityLimit(item.product))} onClick={() => { panel.current?.close(); router.push(!user ? "/login?returnTo=%2Fcheckout" : user.emailVerified ? "/checkout" : "/account"); }} className={styles.primary} aria-describedby={`${titleId}-checkout`}><Icon name="bag" />Proceed to Checkout</button>
+          <p id={`${titleId}-checkout`} className={styles.note}>{user && !user.emailVerified ? "Verify your email in My Account before checkout." : "Prices and availability will be confirmed at checkout."}</p>
         </footer>}
       </div>
     </dialog>
-    <CartRemovalDialog item={items.find((item) => item.id === pendingRemoval) ?? null} onConfirm={cartActions.removeItem} onDismiss={dismissRemoval} />
+    <CartRemovalDialog item={items.find((item) => item.id === pendingRemoval) ?? null} onConfirm={(id) => { void cartActions.removeFromCart(id).catch(() => {}); }} onDismiss={dismissRemoval} />
   </>;
 }

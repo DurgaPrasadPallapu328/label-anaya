@@ -10,6 +10,10 @@ interface CartViewProps {
   onCheckout?: () => void;
   checkoutPending?: boolean;
   checkoutMessage?: string;
+  itemCount?: number;
+  subtotalPaise?: number;
+  pending?: boolean;
+  onClear?: () => void;
 }
 
 export function CartTitle({ count }: { count: number }) {
@@ -31,11 +35,11 @@ function ContinueShopping() {
   );
 }
 
-export function CartView({ items, onQuantityChange, onRemove, onCheckout, checkoutPending = false, checkoutMessage }: CartViewProps) {
-  const count = getCartItemCount(items);
-  const subtotal = getCartSubtotal(items);
+export function CartView({ items, onQuantityChange, onRemove, onCheckout, checkoutPending = false, checkoutMessage, itemCount, subtotalPaise, pending = false, onClear }: CartViewProps) {
+  const count = itemCount ?? getCartItemCount(items);
+  const subtotal = subtotalPaise ?? getCartSubtotal(items);
   const checkoutUnavailable = !onCheckout || checkoutPending
-    || items.some((item) => item.quantity > getCartQuantityLimit(item.product));
+    || items.some((item) => item.needsAttention || item.quantity > getCartQuantityLimit(item.product));
 
   return (
     <>
@@ -45,11 +49,12 @@ export function CartView({ items, onQuantityChange, onRemove, onCheckout, checko
           <Icon name="bag" />
           <h2 id="empty-cart-title">Your bag is waiting</h2>
           <p>Explore our collections and find something you love.</p>
+          <ContinueShopping />
         </section>
       ) : (
         <div className={`cart-layout${items.length === 1 ? " cart-layout-single" : ""}`}>
           <ul className="cart-items" aria-label="Items in your cart">
-            {items.map((item) => <CartItemCard key={item.id} item={item} onQuantityChange={onQuantityChange} onRemove={onRemove} />)}
+            {items.map((item) => <CartItemCard key={item.id} item={item} pending={pending} onQuantityChange={onQuantityChange} onRemove={onRemove} />)}
           </ul>
           <aside className="cart-summary-column" aria-labelledby="cart-summary-title">
             <section className="cart-summary">
@@ -61,8 +66,9 @@ export function CartView({ items, onQuantityChange, onRemove, onCheckout, checko
               </dl>
             </section>
             <div className="cart-checkout">
+              {onClear && <button type="button" disabled={pending} onClick={onClear} className="mb-3 underline disabled:opacity-50">Clear Cart</button>}
               <button type="button" className="cart-checkout-button"
-                aria-disabled={checkoutUnavailable}
+                disabled={checkoutUnavailable}
                 onClick={(event) => {
                   if (checkoutUnavailable) event.preventDefault();
                   else onCheckout?.();

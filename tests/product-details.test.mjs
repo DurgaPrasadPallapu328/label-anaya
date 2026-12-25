@@ -42,7 +42,7 @@ test('product-specific sizes and integer quantity validation include known stock
   for (const size of ['', 'XXL', 'XL']) assert.throws(() => preparePurchase(product, size, 1));
   for (const quantity of [0, -1, 1.5, NaN, 100]) assert.throws(() => preparePurchase(product, 'M', quantity));
   assert.equal(preparePurchase(product, 'M', 2).unitPriceMinor, product.price * 100);
-  assert.equal(preparePurchase(product, 'M', 2).availability.status, 'unknown');
+  assert.equal(preparePurchase(product, 'M', 2).availability.status, 'available');
   const limited = { ...product, sizes: [{ size: 'M', enabled: true, maxQuantity: 2 }, { size: 'S', enabled: false }] };
   assert.throws(() => preparePurchase(limited, 'M', 3));
   assert.throws(() => preparePurchase(limited, 'S', 1));
