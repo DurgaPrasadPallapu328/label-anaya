@@ -44,7 +44,7 @@ function SavedCard({ product }: { product: Product }) {
   const media = (
       <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-cream">
         <Image ref={image} src={failed ? "/images/product-placeholder.svg" : product.image} unoptimized fill
-          alt={product.name} onError={() => setFailed(true)} className={`object-cover ${unavailable ? "scale-105 blur-[2px] sm:blur-[3px]" : ""}`} />
+          alt={product.name} onError={() => setFailed(true)} className={`object-contain ${unavailable ? "scale-105 blur-[2px] sm:blur-[3px]" : ""}`} />
         {unavailable && (
           <span className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-semibold tracking-wide text-[#6a2438] shadow-sm sm:px-3 sm:text-xs">
             Out of Stock

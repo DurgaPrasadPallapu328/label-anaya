@@ -1,13 +1,6 @@
 .product-gallery {
-  --gallery-viewport: 100vh;
-  --gallery-top: 10rem;
   --gallery-thumbnail-width: clamp(4rem, 8vw + 2rem, 4.75rem);
-  --gallery-height: max(1px, calc(var(--gallery-viewport) - var(--gallery-top) - 1.5rem));
   min-width: 0;
-}
-
-@supports (height: 100dvh) {
-  .product-gallery { --gallery-viewport: 100dvh; }
 }
 
 .product-gallery-layout {
@@ -23,11 +16,9 @@
   width: 100%;
   min-width: 0;
   aspect-ratio: 4 / 5;
-  max-height: var(--gallery-height);
 }
 
-/* Insets from next/image plus auto margins center images capped at native size. */
-.product-gallery-image { margin: auto; object-fit: contain; object-position: center; }
+.product-gallery-image { object-fit: contain; object-position: center; }
 
 .product-gallery-thumbnail-column { order: 2; min-width: 0; }
 .product-gallery-thumbnails {
@@ -42,14 +33,8 @@
 .product-gallery-thumbnail { width: var(--gallery-thumbnail-width); aspect-ratio: 2 / 3; }
 
 @media (min-width: 1024px) {
-  /* Balance garment visibility with the natural height of the purchase details.
-     The measured top offset still limits the gallery on shorter viewports. */
-  .product-gallery {
-    --gallery-desktop-height: min(var(--gallery-height), clamp(28rem, calc(var(--gallery-viewport) * .6), 34rem));
-  }
-  /* Let image width set the row height; the viewport limit is a ceiling, not a target. */
   .product-gallery-layout { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; }
-  .product-gallery-main { order: 2; max-height: var(--gallery-desktop-height); }
+  .product-gallery-main { order: 2; }
   .product-gallery-thumbnail-column { position: relative; order: 1; width: calc(var(--gallery-thumbnail-width) + 1.25rem); flex-shrink: 0; }
   .product-gallery-thumbnails {
     position: absolute;
