@@ -14,8 +14,9 @@ export function ProductCard({ product }: { product: Product }) {
         src={product.image}
         alt={product.name}
         fill
+        draggable={false}
         sizes="(min-width: 1280px) 280px, (min-width: 1024px) 22vw, (min-width: 768px) 30vw, 44vw"
-        className={`object-cover ${unavailable ? "scale-105 blur-[2px] sm:blur-[3px]" : ""}`}
+        className={`object-contain ${unavailable ? "scale-105 blur-[2px] sm:blur-[3px]" : ""}`}
       />
       {unavailable && (
         <span className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-semibold tracking-wide text-[#6a2438] shadow-sm sm:px-3 sm:text-xs">
@@ -42,12 +43,18 @@ export function ProductCard({ product }: { product: Product }) {
           {details}
         </div>
       ) : (
-        <Link href={`/products/${product.slug}`} className="group flex h-full flex-col rounded-lg">
-          {media}
-          {details}
-        </Link>
+        <>
+          <div className="relative">
+            <Link href={`/products/${product.slug}`} className="group block rounded-lg" aria-label={product.name}>
+              {media}
+            </Link>
+            <WishlistHeart id={product.id} name={product.name} className="absolute right-2 top-2 z-10 sm:right-3 sm:top-3" />
+          </div>
+          <Link href={`/products/${product.slug}`} className="group flex flex-1 flex-col rounded-lg">
+            {details}
+          </Link>
+        </>
       )}
-      {!unavailable && <WishlistHeart id={product.id} name={product.name} className="absolute right-3 top-3 sm:right-4 sm:top-4" />}
     </article>
   );
 }

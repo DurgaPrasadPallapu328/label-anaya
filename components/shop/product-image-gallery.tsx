@@ -1,15 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import type { ProductImage } from "@/lib/products";
+import { WishlistHeart } from "./wishlist-controls";
 import "./product-image-gallery.css";
 
-export function ProductImageGallery({ images }: { images: readonly ProductImage[] }) {
-  return <Gallery key={JSON.stringify(images)} images={images} />;
+export function ProductImageGallery({ images, productId, productName }: { images: readonly ProductImage[]; productId?: string; productName?: string }) {
+  return <Gallery key={JSON.stringify(images)} images={images} productId={productId} productName={productName} />;
 }
 
-function Gallery({ images }: { images: readonly ProductImage[] }) {
+function Gallery({ images, productId, productName }: { images: readonly ProductImage[]; productId?: string; productName?: string }) {
   const [selected, setSelected] = useState(0);
   const [failed, setFailed] = useState<readonly string[]>([]);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -21,28 +22,6 @@ function Gallery({ images }: { images: readonly ProductImage[] }) {
   const image = images[selected];
   const source = (view: ProductImage) => failed.includes(view.src) ? "/images/product-placeholder.svg" : view.src;
   const markFailed = (src: string) => setFailed((previous) => previous.includes(src) ? previous : [...previous, src]);
-
-  useLayoutEffect(() => {
-    const element = gallery.current;
-    if (!element) return;
-    // Document coordinates keep the gallery steady while the page scrolls.
-    // Measuring includes the real header, padding, and wrapped breadcrumb height.
-    const update = () => element.style.setProperty("--gallery-top", `${Math.ceil(element.getBoundingClientRect().top + window.scrollY)}px`);
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    const header = document.querySelector(".site-header");
-    const breadcrumb = element.closest("main")?.querySelector('[aria-label="Breadcrumb"]');
-    if (header) observer.observe(header);
-    if (breadcrumb) observer.observe(breadcrumb);
-    window.addEventListener("resize", update);
-    window.visualViewport?.addEventListener("resize", update);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", update);
-      window.visualViewport?.removeEventListener("resize", update);
-    };
-  }, []);
 
   if (!image) return <p className="flex aspect-[4/5] items-center justify-center rounded-xl bg-peach text-muted">Product image unavailable</p>;
 
@@ -68,12 +47,15 @@ function Gallery({ images }: { images: readonly ProductImage[] }) {
       <div className="product-gallery-layout">
         <div className="product-gallery-thumbnail-column">
         <div aria-label="Product image views" className="product-gallery-thumbnails">
-          {images.map((view, index) => <button key={view.id} ref={(element) => { thumbnails.current[index] = element; }} type="button" aria-label={`Show ${view.label}`} aria-pressed={index === selected} aria-controls={mainId} onClick={() => setSelected(index)} onKeyDown={(event) => thumbnailKey(event, index)} className={`product-gallery-thumbnail relative shrink-0 overflow-hidden rounded-lg border-2 bg-peach lg:focus-visible:outline-offset-[-2px] ${index === selected ? "border-olive" : "border-transparent hover:border-olive/40"}`}><Image src={source(view)} alt={view.alt} onError={() => markFailed(view.src)} fill sizes="76px" className="object-contain" /></button>)}
+          {images.map((view, index) => <button key={view.id} ref={(element) => { thumbnails.current[index] = element; }} type="button" aria-label={`Show ${view.label}`} aria-pressed={index === selected} aria-controls={mainId} onClick={() => setSelected(index)} onKeyDown={(event) => thumbnailKey(event, index)} className={`product-gallery-thumbnail relative shrink-0 overflow-hidden rounded-lg border-2 bg-peach lg:focus-visible:outline-offset-[-2px] ${index === selected ? "border-olive" : "border-transparent hover:border-olive/40"}`}><Image src={source(view)} alt={view.alt} onError={() => markFailed(view.src)} fill sizes="76px" className="object-contain" draggable={false} /></button>)}
         </div>
         </div>
-        <button ref={trigger} id={mainId} type="button" aria-label={`Enlarge: ${image.alt}`} aria-haspopup="dialog" onClick={() => dialog.current?.showModal()} className="product-gallery-main overflow-hidden rounded-xl bg-peach">
-          {images.map((view, index) => <Image key={view.id} src={source(view)} alt={index === selected ? view.alt : ""} data-cart-flight-source={index === selected ? "true" : undefined} aria-hidden={index !== selected} onError={() => markFailed(view.src)} onLoad={({ currentTarget }) => { currentTarget.style.maxWidth = `${currentTarget.naturalWidth}px`; currentTarget.style.maxHeight = `${currentTarget.naturalHeight}px`; }} fill sizes="(min-width: 1280px) 620px, (min-width: 1024px) 50vw, 100vw" className={`product-gallery-image motion-safe:transition-opacity motion-safe:duration-200 ${index === selected ? "opacity-100" : "opacity-0"}`} />)}
-        </button>
+        <div className="product-gallery-main overflow-hidden rounded-xl bg-peach">
+          <button ref={trigger} id={mainId} type="button" aria-label={`Enlarge: ${image.alt}`} aria-haspopup="dialog" onClick={() => dialog.current?.showModal()} className="absolute inset-0 block h-full w-full p-0">
+            {images.map((view, index) => <Image key={view.id} src={source(view)} alt={index === selected ? view.alt : ""} data-cart-flight-source={index === selected ? "true" : undefined} aria-hidden={index !== selected} onError={() => markFailed(view.src)} fill sizes="(min-width: 1280px) 620px, (min-width: 1024px) 50vw, 100vw" draggable={false} className={`product-gallery-image motion-safe:transition-opacity motion-safe:duration-200 ${index === selected ? "opacity-100" : "opacity-0"}`} />)}
+          </button>
+          {productId && productName && <WishlistHeart id={productId} name={productName} className="absolute right-3 top-3 z-10" />}
+        </div>
       </div>
       <dialog ref={dialog} aria-labelledby={titleId} className="fixed inset-0 m-auto h-[92dvh] max-h-[92dvh] w-[96vw] max-w-5xl rounded-xl bg-cream" onClose={() => trigger.current?.focus({ preventScroll: true })} onKeyDown={(event) => { if (["ArrowLeft", "ArrowRight"].includes(event.key)) { event.preventDefault(); move(event.key === "ArrowLeft" ? -1 : 1); } }} onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
         <div className="flex h-full flex-col p-4 sm:p-6">
