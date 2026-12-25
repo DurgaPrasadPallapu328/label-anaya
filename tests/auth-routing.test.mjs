@@ -94,15 +94,16 @@ test('the checkout environment template sends registration to the local auth-cap
   assert.equal((await response.json()).user.id, customer.id);
 });
 
-test('the default and supported API suffixes map all nine actions to the exact Express URL and verb', async () => {
+test('the default and supported API suffixes map all ten actions to the exact Express URL and verb', async () => {
   const cases = [
     ['register', 'POST', { firstName: 'Test', email: customer.email, password: 'test password12' }, 201, { user: customer, verification: 'sent' }],
     ['login', 'POST', { email: customer.email, password: 'test password12' }, 200, { user: customer, token, expiresAt: new Date(Date.now() + 86400000).toISOString() }],
     ['me', 'GET', undefined, 200, { user: customer }],
     ['logout', 'POST', undefined, 204, null],
     ['change-password', 'PATCH', { currentPassword: 'old password123', newPassword: 'new password123' }, 200, { message: 'Updated' }],
-    ['forgot-password', 'POST', { email: customer.email }, 200, { message: 'Generic confirmation' }],
-    ['reset-password', 'POST', { token, newPassword: 'new password123' }, 200, { message: 'Updated' }],
+    ['forgot-password', 'POST', { email: customer.email }, 200, { message: 'generic', expiresIn: 300, resendAfter: 60 }],
+    ['verify-reset-otp', 'POST', { email: customer.email, otp: '012345' }, 200, { verified: true, resetToken: 'r'.repeat(43), expiresIn: 600 }],
+    ['reset-password', 'POST', { token: 'r'.repeat(43), newPassword: 'new password123' }, 200, { message: 'Updated' }],
     ['verify-email', 'POST', { token }, 200, { emailVerified: true }],
     ['send-verification-email', 'POST', undefined, 200, { verification: 'sent' }],
   ];

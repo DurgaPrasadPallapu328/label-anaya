@@ -38,7 +38,7 @@ try {
     server.stderr.on('data', chunk => { if (String(chunk).includes('EADDRINUSE')) reject(new Error('Fixture port unavailable')); });
   });
   assert.equal((await call('me')).status, 401);
-  for (const [action, method] of [['register', 'POST'], ['login', 'POST'], ['me', 'GET'], ['logout', 'POST'], ['change-password', 'PATCH'], ['forgot-password', 'POST'], ['reset-password', 'POST'], ['verify-email', 'POST'], ['send-verification-email', 'POST']]) {
+  for (const [action, method] of [['register', 'POST'], ['login', 'POST'], ['me', 'GET'], ['logout', 'POST'], ['change-password', 'PATCH'], ['forgot-password', 'POST'], ['verify-reset-otp', 'POST'], ['reset-password', 'POST'], ['verify-email', 'POST'], ['send-verification-email', 'POST']]) {
     const discovered = await fetch(`${origin}/api/auth/${action}`, { method: method === 'GET' ? 'POST' : 'GET', headers: { Origin: origin } });
     assert.equal(discovered.status, 405, `${action} is discovered by Next and rejects the wrong verb`);
     assert.equal(discovered.headers.get('allow'), method);
@@ -69,7 +69,11 @@ try {
   assert.equal((await call('me')).status, 401);
   cookie = '';
   assert.equal((await call('reset-password', { token: 'b'.repeat(64), newPassword: 'new password123' })).status, 400);
-  const reset = await call('reset-password', { token: 'a'.repeat(64), newPassword: 'new password123' });
+  assert.equal((await call('verify-reset-otp', { email: credentials.email, otp: '000000' })).status, 400);
+  const verified = await call('verify-reset-otp', { email: credentials.email, otp: '012345' });
+  assert.equal(verified.headers.has('set-cookie'), false);
+  const { resetToken } = await verified.json();
+  const reset = await call('reset-password', { token: resetToken, newPassword: 'new password123' });
   assert.equal(reset.status, 200); assert.match(reset.headers.get('set-cookie'), /Max-Age=0/);
   const failedLogoutLogin = await call('login', { ...credentials, email: 'logout-failure@example.invalid' });
   cookie = failedLogoutLogin.headers.get('set-cookie').split(';')[0];
@@ -80,5 +84,5 @@ try {
   for (const route of ['/reset-password', '/verify-email', '/account']) {
     const page = await fetch(origin + route); assert.equal(page.headers.get('referrer-policy'), 'no-referrer'); assert.equal(page.headers.get('x-robots-tag'), 'noindex, nofollow'); checks++;
   }
-  console.log(`${checks} production HTTP integration checks passed; all nine upstream APIs mocked.`);
+  console.log(`${checks} production HTTP integration checks passed; all ten upstream APIs mocked.`);
 } finally { server.kill(); }

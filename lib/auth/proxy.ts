@@ -1,5 +1,5 @@
 import { getAuthApiBaseUrl } from "../../api/endpoints";
-import { validateAuth } from "./validation";
+import { validateAuth, validResetToken } from "./validation";
 import type { Customer } from "./types";
 
 const routes: Record<string, { method: string; protected?: boolean; body?: boolean }> = {
@@ -8,6 +8,7 @@ const routes: Record<string, { method: string; protected?: boolean; body?: boole
   me: { method: "GET", protected: true },
   logout: { method: "POST", protected: true },
   "change-password": { method: "PATCH", protected: true, body: true },
+  "verify-reset-otp": { method: "POST", body: true },
   "forgot-password": { method: "POST", body: true },
   "reset-password": { method: "POST", body: true },
   "verify-email": { method: "POST", body: true },
@@ -85,10 +86,39 @@ export async function handleAuth(request: Request, action: string, options: { fe
         503: "This service is temporarily unavailable. Please try again later.",
       };
       const retry = upstream.headers.get("retry-after");
-      if (upstream.status === 429) headers.set("Retry-After", retry && /^\d{1,5}$/.test(retry) ? retry : "60");
-      const different = action === "reset-password" && payload?.error === "Choose a different password.";
-      return respond({ error: different ? "Choose a different password." : messages[upstream.status] ?? "Unable to complete this request. Please try again." }, upstream.status);
+      if (upstream.status === 429) {
+        const seconds = retry && /^\d+$/.test(retry) ? Number(retry) : Math.ceil((Date.parse(retry ?? "") - Date.now()) / 1000);
+        headers.set("Retry-After", String(Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 60));
+      }
+      if (["forgot-password", "verify-reset-otp", "reset-password"].includes(action)) {
+        const errors = new Map([
+          ["INVALID_EMAIL", "Enter a valid email address."],
+          ["INVALID_OTP", "Invalid or expired OTP. Please try again or request a new OTP."],
+          ["INVALID_PASSWORD", "Enter a password of 12 to 128 characters."],
+          ["PASSWORD_REUSE_NOT_ALLOWED", "Your new password must be different from your previous password."],
+          ["INVALID_RESET_TOKEN", "Your password reset session has expired. Please request a new OTP."],
+        ]);
+        if (upstream.status === 400 && errors.has(payload?.code)) {
+          return respond({ code: payload.code, error: errors.get(payload.code) }, 400);
+        }
+        const error = upstream.status === 503 ? "Password recovery is temporarily unavailable. Please try again later."
+          : upstream.status === 429 ? messages[429] : "Unable to complete password recovery. Please try again.";
+        return respond({ error }, upstream.status);
+      }
+      return respond({ error: messages[upstream.status] ?? "Unable to complete this request. Please try again." }, upstream.status);
     }
+    const unexpected = () => respond({ error: "Unable to confirm the request. Please try again." }, 502);
+    if (action === "forgot-password" || action === "verify-reset-otp") {
+      if (upstream.status !== 200 || !Number.isSafeInteger(payload?.expiresIn) || payload.expiresIn <= 0) return unexpected();
+      const { expiresIn, resendAfter, verified, resetToken } = payload;
+      if (action === "verify-reset-otp") {
+        if (verified !== true || !validResetToken(resetToken)) return unexpected();
+        return respond({ verified, resetToken, expiresIn }, 200);
+      }
+      if (typeof payload.message !== "string" || !payload.message.trim() || !Number.isSafeInteger(resendAfter) || resendAfter < 0) return unexpected();
+      return respond({ message: "If an eligible account exists, a password reset OTP will be sent.", expiresIn, resendAfter }, 200);
+    }
+    if (action === "reset-password" && (upstream.status !== 200 || typeof payload?.message !== "string" || !payload.message.trim())) return unexpected();
     if (["login", "register", "me"].includes(action)) {
       const user = safeCustomer(payload?.user);
       if (!user) return respond({ error: "Invalid response from the account service." }, 502);
@@ -105,7 +135,6 @@ export async function handleAuth(request: Request, action: string, options: { fe
       return respond({ verification: payload.verification }, upstream.status);
     }
     if (action === "verify-email") return payload?.emailVerified === true ? respond({ emailVerified: true }, upstream.status) : respond({ error: "Unable to verify this link." }, 502);
-    if (action === "forgot-password") return respond({ message: "If the account is eligible, a reset link will be sent. Please check your inbox." }, upstream.status);
     return respond({ error: "Unexpected response from the account service." }, 502);
   } catch { return respond({ error: "Unable to reach the account service. Check your connection and try again." }, 503); }
 }

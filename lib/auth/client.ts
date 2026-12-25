@@ -1,10 +1,10 @@
 import type { Address, AddressCreate, AddressPatch, AuthAction, AuthFields, Customer, FieldErrors, ProfilePatch } from "./types";
 
 export class AuthError extends Error {
-  constructor(message: string, public status: number, public fields: FieldErrors = {}, public retryAfter = 60) { super(message); }
+  constructor(message: string, public status: number, public fields: FieldErrors = {}, public retryAfter = 60, public code?: string) { super(message); }
 }
 
-type AuthResult = { user?: Customer; verification?: string; emailVerified?: boolean; message?: string };
+type AuthResult = { expiresIn?: number; resendAfter?: number; verified?: boolean; resetToken?: string; user?: Customer; verification?: string; emailVerified?: boolean; message?: string };
 let queue: Promise<unknown> = Promise.resolve();
 
 export async function withCustomerAuthLock<T>(perform: () => Promise<T>): Promise<T> {
@@ -12,7 +12,8 @@ export async function withCustomerAuthLock<T>(perform: () => Promise<T>): Promis
   // been applied, so an old /me 401 cannot clear a more recent login cookie.
   if (typeof navigator !== "undefined" && navigator.locks) return await navigator.locks.request("label-anaya:customer-auth", perform);
   const result = queue.then(perform, perform);
-  queue = result.catch(() => {});
+  // Only retain completion, never a resolved password recovery token.
+  queue = result.then(() => {}, () => {});
   return result;
 }
 
@@ -60,8 +61,8 @@ async function performRequest(action: AuthAction, data?: AuthFields): Promise<Au
   if (response.status === 204) return {};
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    if (response.status === 401 && !["login", "me"].includes(action)) window.dispatchEvent(new Event("label-anaya:session-expired"));
-    throw new AuthError(payload.error || "Unable to complete this request. Please try again.", response.status, payload.fields, Number(response.headers.get("retry-after")) || 60);
+    if (response.status === 401 && !["login", "me", "forgot-password", "verify-reset-otp", "reset-password"].includes(action)) window.dispatchEvent(new Event("label-anaya:session-expired"));
+    throw new AuthError(payload.error || "Unable to complete this request. Please try again.", response.status, payload.fields, Number(response.headers.get("retry-after")) || 60, payload.code);
   }
   return payload;
 }

@@ -71,7 +71,7 @@ test('proxy rejects unknown routes, wrong methods and cross-origin mutations bef
 });
 test('origin validation uses the actual Host when Next normalizes a loopback request URL', async () => {
   const req = new Request('http://localhost:3000/api/auth/forgot-password', { method: 'POST', headers: { host: '127.0.0.1:3000', origin: 'http://127.0.0.1:3000', 'content-type': 'application/json', 'x-forwarded-host': 'untrusted.invalid' }, body: JSON.stringify({ email: user.email }) });
-  const response = await call(req, 'forgot-password', async () => Response.json({ message: 'generic' }));
+  const response = await call(req, 'forgot-password', async () => Response.json({ message: 'generic', expiresIn: 300, resendAfter: 60 }));
   assert.equal(response.status, 200);
 });
 test('login only returns safe user fields and sets a secure host-only HttpOnly cookie at upstream expiry', async () => {
@@ -113,14 +113,15 @@ test('401 clears stale protected sessions; transient and failed-revocation error
   assert.equal(response.status, 503);
   assert.equal(response.headers.has('set-cookie'), false);
 });
-test('all nine endpoints filter outgoing fields and success responses; reset/change clear sessions', async () => {
+test('all ten endpoints filter outgoing fields and success responses; reset/change clear sessions', async () => {
   const cases = [
     ['register', { firstName: 'Test', email: user.email, password: 'test password12', confirmPassword: 'test password12', role: 'admin' }, 201, { user, verification: 'unavailable' }],
     ['me', undefined, 200, { user }],
     ['send-verification-email', undefined, 200, { verification: 'already_verified' }],
     ['verify-email', { token }, 200, { emailVerified: true }],
-    ['forgot-password', { email: user.email }, 200, { message: 'generic' }],
-    ['reset-password', { token, newPassword: 'test password12', confirmPassword: 'test password12' }, 200, { message: 'reset' }],
+    ['forgot-password', { email: user.email }, 200, { message: 'generic', expiresIn: 300, resendAfter: 60 }],
+    ['verify-reset-otp', { email: user.email, otp: '012345' }, 200, { verified: true, resetToken: 'r'.repeat(43), expiresIn: 600 }],
+    ['reset-password', { token: 'r'.repeat(43), newPassword: 'test password12', confirmPassword: 'test password12' }, 200, { message: 'reset' }],
     ['change-password', { currentPassword: 'old password12', newPassword: 'test password12', confirmPassword: 'test password12' }, 200, { message: 'changed' }],
   ];
   for (const [action, body, status, payload] of cases) {
@@ -142,4 +143,49 @@ test('missing sessions, invalid payloads and malformed upstream successes fail s
   const response = await call(request('login', { email: user.email, password: 'test password12' }), 'login', async () => Response.json({ user, token: 'bad', expiresAt: 'bad' }));
   assert.equal(response.status, 502);
   assert.equal(response.headers.has('set-cookie'), false);
+});
+
+test('recovery validates six-digit strings, trims only email and filters request bodies', () => {
+  const email = ' TEST@example.invalid ';
+  for (const otp of ['12345', '1234567', '12x345', ' 12345', 123456, null]) {
+    assert.ok(validateAuth('verify-reset-otp', { email, otp }).errors.otp);
+  }
+  const code = validateAuth('verify-reset-otp', { email, otp: '001234', token });
+  assert.deepEqual(code.data, { email: 'test@example.invalid', otp: '001234' });
+  for (const newPassword of ['', 'x'.repeat(11), 'x'.repeat(129), ' '.repeat(12)]) {
+    assert.ok(validateAuth('reset-password', { newPassword }).errors.newPassword);
+  }
+  for (const size of [12, 128]) {
+    const newPassword = ' ' + 'x'.repeat(size - 2) + ' ';
+    const valid = { token: 'Z'.repeat(43), newPassword };
+    assert.deepEqual(validateAuth('reset-password', { ...valid, confirmPassword: newPassword }), { data: valid, errors: {} });
+    assert.ok(validateAuth('reset-password', { ...valid, confirmPassword: 'other' }).errors.confirmPassword);
+  }
+});
+
+test('recovery never forwards login credentials or trusts malformed OTP success', async () => {
+  const action = 'verify-reset-otp';
+  for (const result of [{}, { verified: false }, { verified: true, expiresIn: 600 }, { verified: true, resetToken: token, expiresIn: 600 }]) {
+    const response = await call(request(action, { email: user.email, otp: '012345' }), action, async (_, options) => {
+      assert.equal(options.headers.Authorization, undefined);
+      return Response.json(result);
+    });
+    assert.equal(response.status, 502);
+    assert.equal(response.headers.has('set-cookie'), false);
+  }
+});
+
+test('rate limits and reset errors do not reveal upstream details or clear a session', async () => {
+  const action = 'reset-password';
+  for (const code of ['INVALID_PASSWORD', 'PASSWORD_REUSE_NOT_ALLOWED', 'INVALID_RESET_TOKEN', 'RATE_LIMIT_EXCEEDED']) {
+    const status = code === 'RATE_LIMIT_EXCEEDED' ? 429 : 400;
+    const response = await call(request(action, { token: 'a'.repeat(43), newPassword: 'test password12' }), action,
+      async () => Response.json({ code, error: 'internal error' }, { status, headers: { 'Retry-After': '123' } }));
+    const body = await response.json();
+    assert.equal(response.status, status);
+    assert.equal(response.headers.has('set-cookie'), false);
+    assert.ok(!body.error.includes('internal error'));
+    if (status === 429) assert.equal(response.headers.get('retry-after'), '123');
+    else assert.equal(body.code, code);
+  }
 });

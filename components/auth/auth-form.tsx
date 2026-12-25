@@ -11,7 +11,7 @@ import { useSession } from "./session-provider";
 import { cartActions } from "@/lib/cart/store";
 import { useCooldown } from "./use-cooldown";
 
-type FormAction = Extract<AuthAction, "login" | "register" | "forgot-password" | "reset-password" | "change-password" | "verify-email">;
+type FormAction = Extract<AuthAction, "login" | "register" | "change-password" | "verify-email">;
 const email: Field = { name: "email", label: "Email address", type: "email", autoComplete: "email" };
 const password: Field = { name: "password", label: "Password", type: "password", autoComplete: "current-password", help: "Use 12–128 characters. Spaces in your password are preserved." };
 const newPassword: Field = { ...password, name: "newPassword", label: "New password", autoComplete: "new-password" };
@@ -24,12 +24,10 @@ const fields: Record<FormAction, Field[]> = {
     email, { name: "phone", label: "Phone number", type: "tel", autoComplete: "tel", required: false, maxLength: 16, help: "International format, for example +14155552671." },
     { ...password, autoComplete: "new-password" }, confirmation,
   ],
-  "forgot-password": [email],
-  "reset-password": [newPassword, confirmation],
   "change-password": [{ ...password, name: "currentPassword", label: "Current password" }, newPassword, confirmation],
   "verify-email": [],
 };
-const labels: Record<FormAction, string> = { login: "Sign in", register: "Create account", "forgot-password": "Send reset link", "reset-password": "Reset password", "change-password": "Change password", "verify-email": "Verify Email" };
+const labels: Record<FormAction, string> = { login: "Sign in", register: "Create account", "change-password": "Change password", "verify-email": "Verify Email" };
 const LOGIN_PREFILL_KEY = "label-anaya:login-prefill";
 let cachedLoginPrefill: { email: string; password: string } | null | undefined;
 
@@ -49,6 +47,11 @@ function storeLoginPrefill(email: string, password: string) {
   cachedLoginPrefill = undefined;
   try { sessionStorage.setItem(LOGIN_PREFILL_KEY, JSON.stringify({ email, password })); }
   catch { /* Sign-in still works if the browser blocks session storage. */ }
+}
+
+export function clearLoginPrefill() {
+  cachedLoginPrefill = null;
+  try { sessionStorage.removeItem(LOGIN_PREFILL_KEY); } catch { /* Storage may be blocked. */ }
 }
 
 export function AuthForm({ action, token }: { action: FormAction; token?: string }) {
@@ -99,8 +102,6 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
         if (returnTo) params.set("returnTo", safeReturnTo(returnTo));
         if (result.verification === "unavailable") params.set("verification", "unavailable");
         router.replace(`/login?${params.toString()}`);
-      } else if (action === "forgot-password") {
-        setSuccess("If the account is eligible, a reset link will be sent. Please check your inbox. Links expire after 15 minutes.");
       } else if (action === "verify-email") {
         setSuccess("Your email has been verified.");
         await session.refresh();
@@ -108,14 +109,13 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
         session.setCustomer(null, action === "change-password" ? "/login" : undefined);
         setSuccess("Your password has been updated. Please sign in again.");
         if (action === "change-password") router.replace("/login?passwordChanged=1");
-        if (action === "reset-password") router.refresh();
       }
     } catch (cause) {
       const failure = cause instanceof AuthError ? cause : new AuthError("Unable to complete your request. Please try again.", 0);
       setError(failure.message); setErrors(failure.fields);
       if (action === "change-password" && failure.status === 403) setErrors({ currentPassword: "The current password is incorrect." });
       if (failure.status === 429) cooldown.start(failure.retryAfter);
-      if (["verify-email", "reset-password"].includes(action) && failure.status === 400 && failure.message !== "Choose a different password.") setInvalidLink(true);
+      if (action === "verify-email" && failure.status === 400 && failure.message !== "Choose a different password.") setInvalidLink(true);
     } finally { lock.current = false; setBusy(false); }
   }
 
@@ -129,11 +129,10 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
       <button className="auth-button" type="submit" disabled={busy || cooldown.remaining > 0}>{busy ? "Please wait…" : cooldown.remaining ? `Try again in ${cooldown.remaining}s` : labels[action]}</button>
     </form>}
     <p role="alert" className="auth-error">{error}</p>
-    {invalidLink && <p className="auth-help">This link may have expired or already been used. {action === "reset-password" ? "Request a fresh password reset link." : "Sign in and request a fresh verification email from My Account."}</p>}
+    {invalidLink && <p className="auth-help">This link may have expired or already been used. Sign in and request a fresh verification email from My Account.</p>}
     <nav className="auth-links" aria-label="Account options">
       {action === "login" ? <Link href={`/register${search.get("returnTo") ? `?returnTo=${encodeURIComponent(safeReturnTo(search.get("returnTo")))}` : ""}`}>Create an account</Link> : <Link href={`/login${search.get("returnTo") ? `?returnTo=${encodeURIComponent(safeReturnTo(search.get("returnTo")))}` : ""}`}>Sign in</Link>}
       {action === "register" && <Link href="/forgot-password">Recover your password</Link>}
-      {(action === "reset-password" && invalidLink) && <Link href="/forgot-password">Request a new reset link</Link>}
       {action === "verify-email" && <Link href="/account">My Account / resend verification</Link>}
       {action === "change-password" && <Link href="/account">My Account</Link>}
     </nav>

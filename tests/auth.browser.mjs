@@ -44,7 +44,8 @@ async function intercept(event) {
     signedIn = true; return respond(event, { user });
   }
   if (action === 'register') return body.email === 'existing@example.invalid' ? respond(event, { error: 'This email is already registered. Sign in or recover your password.' }, 409) : respond(event, { user, verification: body.email === 'mail-unavailable@example.invalid' ? 'unavailable' : 'sent' }, 201);
-  if (action === 'forgot-password') return body.email === 'offline@example.invalid' ? respond(event, { error: 'This service is temporarily unavailable.' }, 503) : respond(event, { message: 'generic' });
+  if (action === 'forgot-password') return body.email === 'offline@example.invalid' ? respond(event, { error: 'This service is temporarily unavailable.' }, 503) : respond(event, { message: 'generic', expiresIn: 300, resendAfter: 60 });
+  if (action === 'verify-reset-otp') return respond(event, { verified: true, resetToken: 'r'.repeat(43), expiresIn: 600 });
   if (action === 'verify-email') {
     verifyCount++;
     if (body.token !== 'a'.repeat(64)) return respond(event, { error: 'Invalid or expired verification link.' }, 400);
@@ -60,7 +61,7 @@ async function intercept(event) {
     signedIn = false; return respond(event, null, 204);
   }
   if (action === 'change-password' && body.currentPassword === 'wrong password12') return respond(event, { error: 'Incorrect current password.' }, 403);
-  if (action === 'reset-password' && body.token !== 'a'.repeat(64)) return respond(event, { error: 'Invalid or expired reset link.' }, 400);
+  if (action === 'reset-password' && body.token !== 'r'.repeat(43)) return respond(event, { code: 'INVALID_RESET_TOKEN' }, 400);
   if (['change-password', 'reset-password'].includes(action)) { signedIn = false; return respond(event, { message: 'Password updated.' }); }
   throw new Error(`Unexpected auth action: ${action}`);
 }
@@ -228,10 +229,10 @@ try {
   await navigate('/account/addresses');
   await wait('location.pathname === "/login"');
   await check('new URL(location.href).searchParams.get("returnTo") === "/account/addresses"', 'guest address navigation is protected');
-  for (const route of ['/login', '/register', '/forgot-password', '/reset-password?token=' + 'a'.repeat(64), '/verify-email?token=' + 'a'.repeat(64)]) {
+  for (const route of ['/login', '/register', '/forgot-password', '/verify-email?token=' + 'a'.repeat(64)]) {
     await navigate(route);
     await passwordControls();
-    if (route.startsWith('/register') || route.startsWith('/reset-password')) await check(`!!document.querySelector('.auth-password + .auth-help')`, `${route.split('?')[0]}: password requirements remain visible`);
+    if (route.startsWith('/register')) await check(`!!document.querySelector('.auth-password + .auth-help')`, `${route.split('?')[0]}: password requirements remain visible`);
     for (const width of [320, 390, 600, 768, 834, 1024, 1366, 1920]) {
       await browser.viewport(width, 850); await layout(`${route.split('?')[0]} ${width}`);
       if ([390, 834, 1366].includes(width)) await browser.screenshot(`coverage/auth/${route.split('?')[0].slice(1)}-${width}.png`);
@@ -432,16 +433,12 @@ try {
   report.checks.push('logout 204 returns to storefront');
   console.log('Session failures, cross-tab invalidation and logout passed');
   for (const email of ['unknown@example.invalid', user.email]) {
-    await navigate('/forgot-password'); await fill({ email }); await submit(); await wait(text('If the account is eligible'));
+    await navigate('/forgot-password'); await fill({ email }); await submit(); await wait(text('If an eligible account exists'));
   }
   report.checks.push('password recovery confirmation does not disclose account existence');
-  await navigate('/reset-password?token=' + 'b'.repeat(64)); await wait('!location.search.includes("token") && !!document.querySelector(".auth-form")');
-  await fill({ newPassword: 'new password123', confirmPassword: 'new password123' }); await submit(); await wait(text('Invalid or expired'));
-  await check(`!!document.querySelector('a[href="/forgot-password"]')`, 'expired reset offers a fresh link');
-  await navigate('/reset-password?token=' + 'a'.repeat(64)); await wait('!!document.querySelector(".auth-form")');
-  await fill({ newPassword: 'new password123', confirmPassword: 'new password123' }); await submit(); await wait(text('password has been updated'));
-  await new Promise(resolve => setTimeout(resolve, 500));
-  await check(`!location.href.includes('token') && !JSON.stringify(history.state).includes('${'a'.repeat(64)}')`, 'reset success and refresh keep URL/history token-free');
+  await fill({ otp: '012345' }); await submit(); await wait(text('Create New Password'));
+  await fill({ newPassword: 'new password123', confirmPassword: 'new password123' }); await submit(); await wait(text('Password Reset Successful'));
+  await check('!location.search', 'recovery leaves URL clean');
   await login(); await navigate('/account/change-password');
   await fill({ currentPassword: 'wrong password12', newPassword: 'new password123', confirmPassword: 'new password123' }); await submit();
   await wait('document.querySelector("[name=currentPassword]").getAttribute("aria-invalid") === "true"');

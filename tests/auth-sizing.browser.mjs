@@ -8,7 +8,7 @@ const origin = process.env.AUTH_TEST_ORIGIN || 'http://localhost:3010';
 const phase = process.env.AUTH_SIZING_PHASE === 'before' ? 'before' : 'after';
 const output = `coverage/auth-sizing/${phase}`;
 const dimensions = [[320,568],[360,800],[390,844],[440,956],[768,1024],[1024,768],[1280,720],[1366,768],[1440,900],[1920,1080],[2560,1440]];
-const allRoutes = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email', '/account', '/account/change-password', '/account/profile', '/account/addresses', '/account/addresses/new', '/account/addresses/22222222-2222-4222-8222-222222222222'];
+const allRoutes = ['/login', '/register', '/forgot-password', '/verify-email', '/account', '/account/change-password', '/account/profile', '/account/addresses', '/account/addresses/new', '/account/addresses/22222222-2222-4222-8222-222222222222'];
 const routes = process.argv.includes('--login-only') ? ['/login'] : allRoutes;
 const browser = await launchBrowser({ nativeZoom: true });
 const report = { dimensions, layouts: [], accessibility: [], failures: [], errors: [] };
@@ -32,7 +32,7 @@ browser.on('Fetch.requestPaused', event => {
 async function navigate(route) {
   protectedPage = route.startsWith('/account');
   const previous = await browser.evaluate('performance.timeOrigin');
-  const token = ['/reset-password', '/verify-email'].includes(route) ? '?token=' + 'a'.repeat(64) : '';
+  const token = ['/verify-email'].includes(route) ? '?token=' + 'a'.repeat(64) : '';
   await browser.send('Page.navigate', { url: origin + route + token });
   await browser.waitFor(`performance.timeOrigin !== ${previous} && document.readyState === 'complete' && !!document.querySelector('.auth-card') && !document.querySelector('.anaya-loading-screen') && !document.querySelector('[aria-label="Checking account"]')`);
   if (route.includes('password') || route === '/verify-email' || route === '/account/profile' || route.startsWith('/account/addresses/')) await browser.waitFor('!!document.querySelector(".auth-form")');

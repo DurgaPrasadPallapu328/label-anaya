@@ -1,6 +1,10 @@
 import type { AuthFields, FieldErrors } from "./types";
 
 const passwordError = "Use 12–128 characters, with at least one non-space character.";
+export function validResetToken(token: unknown): token is string {
+  return typeof token === "string" && /^[A-Za-z0-9_-]{43}$/.test(token);
+}
+
 export function validPassword(value: string) {
   return value.length >= 12 && value.length <= 128 && !!value.trim();
 }
@@ -9,7 +13,7 @@ export function validateAuth(action: string, input: Record<string, unknown>) {
   const data: AuthFields = {};
   const errors: FieldErrors = {};
   const value = (key: string) => typeof input[key] === "string" ? input[key] as string : "";
-  if (["login", "register", "forgot-password"].includes(action)) {
+  if (["login", "register", "forgot-password", "verify-reset-otp"].includes(action)) {
     data.email = value("email").trim().toLowerCase();
     if (data.email.length > 254 || !/^[a-z\d.!#$%&'*+\/=?^_`{|}~-]+@[a-z\d](?:[a-z\d-]*[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]*[a-z\d])?)+$/i.test(data.email)) errors.email = "Enter a valid email address.";
   }
@@ -29,7 +33,15 @@ export function validateAuth(action: string, input: Record<string, unknown>) {
   }
   if (["register", "change-password", "reset-password"].includes(action) && "confirmPassword" in input && value("confirmPassword") !== (data.newPassword ?? data.password)) errors.confirmPassword = "Passwords do not match.";
   if (action === "change-password" && data.currentPassword === data.newPassword) errors.newPassword = "Choose a different new password.";
-  if (["reset-password", "verify-email"].includes(action)) {
+  if (action === "verify-reset-otp") {
+    data.otp = value("otp");
+    if (!/^\d{6}$/.test(data.otp)) errors.otp = "Enter the six-digit code.";
+  }
+  if (action === "reset-password") {
+    data.token = value("token");
+    if (!validResetToken(data.token)) errors.token = "Please request a new OTP.";
+  }
+  if (action === "verify-email") {
     data.token = value("token");
     if (!/^[a-f0-9]{64}$/.test(data.token)) errors.token = "This link is missing or invalid. Request a new link.";
   }

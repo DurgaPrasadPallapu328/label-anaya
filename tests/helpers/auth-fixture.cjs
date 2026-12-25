@@ -14,7 +14,7 @@ globalThis.fetch = async function (input, options) {
     return originalFetch(input, options);
   }
   const action = url.pathname.split('/').pop();
-  const methods = { register: 'POST', login: 'POST', me: 'GET', logout: 'POST', 'change-password': 'PATCH', 'forgot-password': 'POST', 'reset-password': 'POST', 'verify-email': 'POST', 'send-verification-email': 'POST' };
+  const methods = { register: 'POST', login: 'POST', me: 'GET', logout: 'POST', 'change-password': 'PATCH', 'forgot-password': 'POST', 'verify-reset-otp': 'POST', 'reset-password': 'POST', 'verify-email': 'POST', 'send-verification-email': 'POST' };
   const configuredOrigin = process.env.AUTH_FIXTURE_BACKEND_ORIGIN || 'http://localhost:5000';
   // Do not let a catch-all mock conceal a wrong backend or doubled /api prefix.
   // Unrecognized auth traffic must fail inside this process, never reach a host.
@@ -43,7 +43,8 @@ globalThis.fetch = async function (input, options) {
     sessions.delete(bearer);
     return new Response(null, { status: 204 });
   }
-  if (action === 'forgot-password') return data.email === 'offline@example.invalid' ? reply({ error: 'Password recovery is not configured.' }, 503) : reply({ message: 'If the account is eligible, a reset link will be sent.' });
+  if (action === 'forgot-password') return data.email === 'offline@example.invalid' ? reply({ error: 'Password recovery is not configured.' }, 503) : reply({ message: 'Generic', expiresIn: 300, resendAfter: 60 });
+  if (action === 'verify-reset-otp') return data.otp === '012345' ? reply({ verified: true, resetToken: 'r'.repeat(43), expiresIn: 600 }) : reply({ code: 'INVALID_OTP' }, 400);
   if (action === 'send-verification-email') {
     if (user.emailVerified) return reply({ verification: 'already_verified' });
     if (bearer === failureToken) return reply({ error: 'Unable to send verification email.' }, 503);
@@ -55,7 +56,8 @@ globalThis.fetch = async function (input, options) {
     user.emailVerified = true; return reply({ emailVerified: true });
   }
   if (action === 'reset-password' || action === 'change-password') {
-    if (action === 'reset-password' && data.token !== 'a'.repeat(64)) return reply({ error: 'Invalid or expired reset link.' }, 400);
+    if (action === 'reset-password' && data.newPassword === 'previous password') return reply({ code: 'PASSWORD_REUSE_NOT_ALLOWED' }, 400);
+    if (action === 'reset-password' && data.token !== 'r'.repeat(43)) return reply({ code: 'INVALID_RESET_TOKEN' }, 400);
     if (action === 'change-password' && data.currentPassword === 'wrong password12') return reply({ error: 'Incorrect current password.' }, 403);
     sessions.clear(); return reply({ message: 'Password updated. Sign in again.' });
   }

@@ -6,7 +6,7 @@ import { AuthForm } from "./auth-form";
 
 // Capture only after mounting. Neither prefetch nor server rendering consumes a link.
 // The ref retains the value through Strict Mode's effect replay, only in memory.
-export function TokenScreen({ action }: { action: "reset-password" | "verify-email" }) {
+export function TokenScreen({ action }: { action: "verify-email" }) {
   const captured = useRef<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
   useEffect(() => {
@@ -30,6 +30,6 @@ export function TokenScreen({ action }: { action: "reset-password" | "verify-ema
     });
   }, []);
   if (token === null) return <p className="auth-notice" role="status">Preparing your secure link…</p>;
-  if (!/^[a-f0-9]{64}$/.test(token)) return <><p role="alert" className="auth-notice">This link is missing or invalid. Please request a new one.</p><nav className="auth-links" aria-label="Link recovery">{action === "reset-password" ? <Link href="/forgot-password">Request a new reset link</Link> : <Link href="/account">Sign in to resend verification</Link>}<Link href="/login">Sign in</Link></nav></>;
+  if (!/^[a-f0-9]{64}$/.test(token)) return <><p role="alert" className="auth-notice">This link is missing or invalid. Please request a new one.</p><nav className="auth-links" aria-label="Link recovery"><Link href="/account">Sign in to resend verification</Link><Link href="/login">Sign in</Link></nav></>;
   return <AuthForm action={action} token={token} />;
 }
