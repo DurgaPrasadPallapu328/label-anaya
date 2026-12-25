@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { authRequest, AuthError } from "@/lib/auth/client";
 import { safeReturnTo, validateAuth } from "@/lib/auth/validation";
 import type { AuthAction, FieldErrors } from "@/lib/auth/types";
@@ -30,6 +30,26 @@ const fields: Record<FormAction, Field[]> = {
   "verify-email": [],
 };
 const labels: Record<FormAction, string> = { login: "Sign in", register: "Create account", "forgot-password": "Send reset link", "reset-password": "Reset password", "change-password": "Change password", "verify-email": "Verify Email" };
+const LOGIN_PREFILL_KEY = "label-anaya:login-prefill";
+let cachedLoginPrefill: { email: string; password: string } | null | undefined;
+
+function readLoginPrefill() {
+  if (cachedLoginPrefill !== undefined) return cachedLoginPrefill;
+  cachedLoginPrefill = null;
+  try {
+    const raw = sessionStorage.getItem(LOGIN_PREFILL_KEY);
+    sessionStorage.removeItem(LOGIN_PREFILL_KEY);
+    const parsed = raw ? JSON.parse(raw) as { email?: unknown; password?: unknown } : null;
+    if (typeof parsed?.email === "string" && typeof parsed.password === "string") cachedLoginPrefill = { email: parsed.email, password: parsed.password };
+  } catch { /* Ignore unreadable prefill and leave the sign-in fields empty. */ }
+  return cachedLoginPrefill;
+}
+
+function storeLoginPrefill(email: string, password: string) {
+  cachedLoginPrefill = undefined;
+  try { sessionStorage.setItem(LOGIN_PREFILL_KEY, JSON.stringify({ email, password })); }
+  catch { /* Sign-in still works if the browser blocks session storage. */ }
+}
 
 export function AuthForm({ action, token }: { action: FormAction; token?: string }) {
   const router = useRouter();
@@ -42,6 +62,11 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
   const [success, setSuccess] = useState("");
   const [invalidLink, setInvalidLink] = useState(false);
   const cooldown = useCooldown();
+  const prefill = useSyncExternalStore(
+    () => () => {},
+    () => action === "login" ? readLoginPrefill() : null,
+    () => null,
+  );
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,9 +90,15 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
         session.setCustomer(result.user);
         try { await cartActions.setAccount(result.user.id); }
         catch { setError("Signed in, but your bag could not be merged. Your saved items are safe; open the bag to try again."); }
+        cachedLoginPrefill = null;
         router.replace(safeReturnTo(search.get("returnTo")));
       } else if (action === "register") {
-        setSuccess(result.verification === "unavailable" ? "Your account has been created, but we could not send the verification email. Sign in to request another email from My Account." : "Your account has been created. Check your inbox for a verification link, then sign in. You can also sign in before verifying your email.");
+        storeLoginPrefill(validated.data.email || "", validated.data.password || "");
+        const params = new URLSearchParams({ registered: "1" });
+        const returnTo = search.get("returnTo");
+        if (returnTo) params.set("returnTo", safeReturnTo(returnTo));
+        if (result.verification === "unavailable") params.set("verification", "unavailable");
+        router.replace(`/login?${params.toString()}`);
       } else if (action === "forgot-password") {
         setSuccess("If the account is eligible, a reset link will be sent. Please check your inbox. Links expire after 15 minutes.");
       } else if (action === "verify-email") {
@@ -90,8 +121,9 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
 
   return <>
     {action === "login" && search.get("passwordChanged") === "1" && <p className="auth-notice" role="status">Your password has been updated. Please sign in again.</p>}
-    {success ? <div className="auth-notice" role="status">{success}</div> : !invalidLink && <form noValidate onSubmit={submit} className="auth-form" aria-label={labels[action]} aria-busy={busy}>
-      <fieldset disabled={busy} className="auth-fields">{fields[action].map(field => <FormField key={field.name} field={field} error={errors[field.name]}>
+    {action === "login" && search.get("registered") === "1" && <p className="auth-notice" role="status">{search.get("verification") === "unavailable" ? "Your account has been created, but we could not send the verification email. Sign in to request another email from My Account." : "Your account has been created. Check your inbox for a verification link, then sign in. You can also sign in before verifying your email."}</p>}
+    {success ? <div className="auth-notice" role="status">{success}</div> : !invalidLink && <form key={prefill ? "registered-prefill" : action} noValidate onSubmit={submit} className="auth-form" aria-label={labels[action]} aria-busy={busy}>
+      <fieldset disabled={busy} className="auth-fields">{fields[action].map(field => <FormField key={field.name} field={{ ...field, defaultValue: prefill && (field.name === "email" || field.name === "password") ? prefill[field.name] : field.defaultValue }} error={errors[field.name]}>
         {action === "login" && field.name === "password" && <div className="auth-recovery"><Link href="/forgot-password">Forgot password?</Link></div>}
       </FormField>)}</fieldset>
       <button className="auth-button" type="submit" disabled={busy || cooldown.remaining > 0}>{busy ? "Please wait…" : cooldown.remaining ? `Try again in ${cooldown.remaining}s` : labels[action]}</button>

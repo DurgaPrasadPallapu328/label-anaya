@@ -25,3 +25,9 @@ export interface Product {
   images?: readonly ProductImage[];
   sizes?: readonly ProductSizeOption[];
 }
+
+export function productIsUnavailable(product: Pick<Product, "available" | "availability" | "sizes">) {
+  if (product.available === false) return true;
+  if (product.availability === "out_of_stock" || product.availability === "unavailable") return true;
+  return !!product.sizes?.length && product.sizes.every(option => !option.enabled);
+}

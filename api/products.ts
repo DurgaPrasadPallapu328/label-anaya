@@ -29,7 +29,7 @@ export function parseProducts(body: unknown): Product[] {
       return {
         variantId: required(variant.id),
         size: required(variant.size),
-        enabled: variant.isActive === true && maxQuantity !== 0 && item.availability !== "out_of_stock",
+        enabled: variant.isActive === true && maxQuantity !== 0 && !["out_of_stock", "unavailable"].includes(String(item.availability)),
         maxQuantity,
       };
     });

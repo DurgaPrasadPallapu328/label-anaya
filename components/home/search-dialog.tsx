@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import type { Product } from "@/lib/products";
+import { productIsUnavailable, type Product } from "@/lib/products";
 import { formatCartMoney } from "@/lib/cart/domain";
 import { WishlistHeart } from "@/components/shop/wishlist-controls";
 import Link from "next/link";
@@ -15,7 +15,7 @@ export function SearchDialog() {
   const trigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const resultsPane = useRef<HTMLDivElement>(null);
-  const resultLinks = useRef<(HTMLAnchorElement | null)[]>([]);
+  const resultLinks = useRef<(HTMLElement | null)[]>([]);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -42,10 +42,10 @@ export function SearchDialog() {
   const normalizedQuery = query.trim().toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
   const matches = (name: string) => name.toLocaleLowerCase().replace(/[^a-z0-9]/g, "").includes(normalizedQuery);
   const categoryResults = navigationCategories.filter((category) => matches(category.name)).map((category) => ({
-    productId: null, key: "category-" + category.slug, name: category.name, href: "/shop/" + category.slug, group: "Categories", image: null as string | null, price: null as number | null,
+    productId: null, key: "category-" + category.slug, name: category.name, href: "/shop/" + category.slug, group: "Categories", image: null as string | null, price: null as number | null, unavailable: false,
   }));
   const productResults = (products ?? []).filter((product) => matches(product.name)).map((product) => ({
-    productId: product.id, key: "product-" + product.id, name: product.name, href: "/products/" + product.slug, group: "Products", image: product.image || "/images/product-placeholder.svg", price: product.price,
+    productId: product.id, key: "product-" + product.id, name: product.name, href: "/products/" + product.slug, group: "Products", image: product.image || "/images/product-placeholder.svg", price: product.price, unavailable: productIsUnavailable(product),
   }));
   const results = [...new Map([...categoryResults, ...productResults].map((result) => [result.key, result])).values()];
 
@@ -101,6 +101,7 @@ export function SearchDialog() {
       highlightResult(nextIndex);
     } else if (event.key === "Enter" && activeIndex >= 0) {
       event.preventDefault();
+      if (results[activeIndex]?.unavailable) return;
       resultLinks.current[activeIndex]?.click();
     }
   }
@@ -200,12 +201,19 @@ export function SearchDialog() {
                 results.some((result) => result.group === group) && <div key={group} role="group" aria-labelledby={`${instanceId}-${group}`}>
                   <h3 id={`${instanceId}-${group}`} className="mb-2 text-lg font-bold text-olive">{group}</h3>
                   {results.map((result, index) => result.group === group && (
-                    <div key={result.key} className="flex items-center gap-2"><Link ref={(element) => { resultLinks.current[index] = element; }} id={`${instanceId}-result-${index}`} href={result.href} role="option" aria-selected={activeIndex === index} tabIndex={-1} className="min-w-0 flex-1 search-option dropdown-link flex items-center gap-3" onMouseEnter={() => setActiveIndex(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => dialog.current?.close()}>
+                    <div key={result.key} className="flex items-center gap-2">{result.unavailable ? (
+                      <div ref={(element) => { resultLinks.current[index] = element; }} id={`${instanceId}-result-${index}`} role="option" aria-selected={activeIndex === index} aria-disabled="true" tabIndex={-1} className="min-w-0 flex-1 search-option dropdown-link flex cursor-default items-center gap-3" onMouseEnter={() => setActiveIndex(index)}>
+                        {result.image && <SearchThumbnail src={result.image} name={result.name} unavailable />}
+                        <span className="min-w-0 flex-1 break-words">{result.name}<span className="mt-1 block text-sm text-[#6a2438]">Out of Stock</span>{result.price !== null && <span className="mt-1 block text-base font-bold text-olive">{formatCartMoney(Math.round(result.price * 100))}</span>}</span>
+                      </div>
+                    ) : (
+                      <Link ref={(element) => { resultLinks.current[index] = element; }} id={`${instanceId}-result-${index}`} href={result.href} role="option" aria-selected={activeIndex === index} tabIndex={-1} className="min-w-0 flex-1 search-option dropdown-link flex items-center gap-3" onMouseEnter={() => setActiveIndex(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => dialog.current?.close()}>
                       {result.image && <SearchThumbnail src={result.image} name={result.name} />}
                       <span className="min-w-0 flex-1 break-words">{result.name}{result.price !== null && <span className="mt-1 block text-base font-bold text-olive">{formatCartMoney(Math.round(result.price * 100))}</span>}</span>
                       <Icon name="arrow" className="size-5 shrink-0" />
                     </Link>
-                    {result.productId && <WishlistHeart id={result.productId} name={result.name} />}
+                    )}
+                    {result.productId && !result.unavailable && <WishlistHeart id={result.productId} name={result.name} />}
                     </div>
                   ))}
                 </div>
@@ -221,7 +229,7 @@ export function SearchDialog() {
   );
 }
 
-function SearchThumbnail({ src, name }: { src: string; name: string }) {
+function SearchThumbnail({ src, name, unavailable = false }: { src: string; name: string; unavailable?: boolean }) {
   const [failed, setFailed] = useState(false);
-  return <span className="relative block h-16 w-12 shrink-0 overflow-hidden rounded-md bg-peach"><Image src={failed ? "/images/product-placeholder.svg" : src} alt={name} fill sizes="48px" className="object-contain" onError={() => setFailed(true)} /></span>;
+  return <span className="relative block h-16 w-12 shrink-0 overflow-hidden rounded-md bg-peach"><Image src={failed ? "/images/product-placeholder.svg" : src} alt={name} fill sizes="48px" className={`object-contain ${unavailable ? "scale-105 blur-[1.5px]" : ""}`} onError={() => setFailed(true)} /></span>;
 }

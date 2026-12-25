@@ -26,7 +26,8 @@ test('validation rejects invalid names, email, phone, passwords and confirmation
   assert.ok(validateAuth('change-password', { currentPassword: 'valid password12', newPassword: 'valid password12', confirmPassword: 'valid password12' }).errors.newPassword);
 });
 test('return paths reject external URLs, encoded controls, backslashes and auth loops', () => {
-  for (const path of ['//evil.invalid', 'https://evil.invalid', '/\\evil.invalid', '/%5cevil', '/%0aevil', '/login', '/api/auth/logout', 'checkout', '/foo/..//evil.invalid']) assert.equal(safeReturnTo(path), '/account', path);
+  for (const path of ['//evil.invalid', 'https://evil.invalid', '/\\evil.invalid', '/%5cevil', '/%0aevil', '/login', '/api/auth/logout', 'checkout', '/foo/..//evil.invalid']) assert.equal(safeReturnTo(path), '/', path);
+  assert.equal(safeReturnTo(null), '/');
   assert.equal(safeReturnTo('/checkout?from=buy-now'), '/checkout?from=buy-now');
   assert.equal(safeReturnTo('/account/profile'), '/account/profile');
   assert.equal(safeReturnTo('/account/addresses'), '/account/addresses');

@@ -152,7 +152,7 @@ async function clickInput(name) {
 }
 async function login() {
   await navigate('/login'); await fill({ email: user.email, password: 'test password12' }); await submit();
-  await wait('location.pathname === "/account" && document.querySelector(".auth-account-details")');
+  await wait('location.pathname === "/"');
 }
 async function layout(label) {
   await check('document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1', `${label}: no horizontal overflow`);
@@ -286,19 +286,16 @@ try {
   await evaluate('document.querySelector(".auth-password button").click()');
   await check('document.querySelector("[name=password]").type === "text"', 'password visibility control works');
   const beforeRegistration = meCount();
-  await submit(); await wait(text('account has been created'));
-  await check(text('could not send'), 'registration mail failure still confirms existing account');
+  await submit(); await wait('location.pathname === "/login" && !!document.querySelector("[name=email]")');
+  await check(text('account has been created') + ' && ' + text('could not send'), 'registration mail failure still confirms existing account');
+  await check('document.querySelector("[name=email]").value === "mail-unavailable@example.invalid" && document.querySelector("[name=password]").value === "  test password12  "', 'registration returns to login with the new account details filled in');
   assert.equal(signedIn, false);
   const registration = requests.findLast(request => request.action === 'register').body;
   assert.equal(registration.password, '  test password12  ');
   assert.ok(!('confirmPassword' in registration) && !('role' in registration));
   await settle();
   assert.equal(meCount(), beforeRegistration, 'successful registration creates no session and makes no me request');
-  await evaluate('document.querySelector(\'a[href="/login"]\').click()');
-  await wait('location.pathname === "/login" && !!document.querySelector("[name=email]")');
-  await settle();
-  assert.equal(meCount(), beforeRegistration, 'client navigation from registration to login does not restore the session again');
-  report.checks.push('registration success and client navigation to login make no session requests');
+  report.checks.push('registration success returns to login with filled details and makes no session requests');
   console.log('Registration: validation, password controls and mail failure passed');
   await navigate('/register'); await fill({ firstName: 'Test', email: 'existing@example.invalid', password: 'test password12', confirmPassword: 'test password12' }); await submit();
   await wait(text('already registered')); await check(`!!document.querySelector('a[href="/forgot-password"]')`, '409 offers recovery');
@@ -307,8 +304,9 @@ try {
     if (email.startsWith('limited')) await check('document.querySelector(".auth-form button[type=submit]").disabled', '429 disables repeat attempts for cooldown');
   }
   await navigate('/login?returnTo=https://evil.invalid'); await fill({ email: user.email, password: 'test password12' }); await submit();
-  await wait('location.pathname === "/account" && !!document.querySelector(".auth-account-details")');
+  await wait('location.pathname === "/"');
   report.checks.push('successful sign-in rejects an external return path');
+  await navigate('/account');
   await check(`!!document.querySelector('a[href="/account/profile"]')`, 'signed-in account offers edit profile');
   await navigate('/account/profile');
   await wait('!!document.querySelector(".auth-form")');

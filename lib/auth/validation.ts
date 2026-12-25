@@ -37,13 +37,13 @@ export function validateAuth(action: string, input: Record<string, unknown>) {
 }
 
 export function safeReturnTo(value: string | null | undefined): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/account";
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
   try {
     const decoded = decodeURIComponent(value);
-    if (/[\\\u0000-\u0020\u007f]/.test(decoded) || decoded.startsWith("//")) return "/account";
+    if (/[\\\u0000-\u0020\u007f]/.test(decoded) || decoded.startsWith("//")) return "/";
     const path = new URL(value, "https://store.invalid");
-    if (path.pathname.startsWith("//")) return "/account";
-    if (/^\/(?:api|login|register|forgot-password|reset-password|verify-email)(?:\/|$)/.test(path.pathname)) return "/account";
+    if (path.pathname.startsWith("//")) return "/";
+    if (/^\/(?:api|login|register|forgot-password|reset-password|verify-email)(?:\/|$)/.test(path.pathname)) return "/";
     return path.pathname + path.search + path.hash;
-  } catch { return "/account"; }
+  } catch { return "/"; }
 }

@@ -1,3 +1,4 @@
+import { io } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { API } from "./endpoints";
 
@@ -9,6 +10,7 @@ export async function request<T>(
 ): Promise<Result<T>> {
   const fallback = "Unable to load " + resource + ". Please try again.";
   try {
+    await io();
     const response = await fetch(API[resource], {
       cache: "no-store",
       signal: AbortSignal.timeout(90000),

@@ -29,8 +29,10 @@ export function CartCheckout() {
   const [uncertainRequest, setUncertainRequest] = useState<{ addressId: string; previewId: string; paymentMethod: "dummy_online" } | null>(null);
   const lock = useRef(false);
   const generation = useRef(0);
+  const requestedPreviewKey = useRef("");
   const cartSignature = useMemo(() => JSON.stringify([cart.accountId, cart.items.map(item => [item.id, item.quantity, item.needsAttention]), cart.subtotalPaise]), [cart.accountId, cart.items, cart.subtotalPaise]);
   const validCart = cart.hydrated && cart.items.length > 0 && !cart.items.some(item => item.needsAttention || item.quantity > getCartQuantityLimit(item.product));
+  const previewKey = `${addressId}|${cartSignature}`;
 
   useEffect(() => {
     if (status === "guest") router.replace("/login?returnTo=%2Fcheckout");
@@ -52,7 +54,8 @@ export function CartCheckout() {
   }, [addressId, cartSignature]);
 
   async function loadPreview() {
-    if (!addressId || !validCart || busy || lock.current) return;
+    if (!addressId || !validCart || lock.current) return;
+    requestedPreviewKey.current = previewKey;
     const version = ++generation.current;
     setBusy(true); setError(""); setPreview(null); setUncertainRequest(null);
     try {
@@ -62,6 +65,14 @@ export function CartCheckout() {
       if (generation.current === version) { setError(cause instanceof Error ? cause.message : "Unable to preview checkout."); if (cause instanceof CheckoutError && cause.status === 409) void cartActions.fetchCart().catch(() => {}); }
     } finally { if (generation.current === version) setBusy(false); }
   }
+  useEffect(() => {
+    if (!addressId || !validCart || addressOwner !== userId || !addresses?.length) return;
+    if (preview && previewSignature === cartSignature && preview.addressId === addressId) return;
+    if (requestedPreviewKey.current === previewKey) return;
+    void loadPreview();
+    // Preview loading is keyed by address and cart contents; loadPreview reads the latest values from this render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addressId, validCart, addressOwner, userId, addresses, preview, previewSignature, cartSignature, previewKey]);
   async function submitOrder(request: { addressId: string; previewId: string; paymentMethod: "dummy_online" }) {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError("");
@@ -75,8 +86,8 @@ export function CartCheckout() {
         setUncertainRequest(request);
         setError("We could not confirm whether your order was placed. Check My Orders, or retry with the same request.");
       } else if (cause instanceof CheckoutError && cause.code === "ONLINE_PAYMENT_UNAVAILABLE") { setError(cause.message); } else if (cause instanceof CheckoutError && cause.status === 409) {
-        setPreview(null); setPreviewSignature(""); setUncertainRequest(null);
-        setError(cause.message + " Refresh your checkout preview after reviewing your cart.");
+        setPreview(null); setPreviewSignature(""); setUncertainRequest(null); requestedPreviewKey.current = "";
+        setError(cause.message + " Your bag was updated. Review the refreshed checkout details.");
         void cartActions.fetchCart().catch(() => {});
       } else setError(cause instanceof Error ? cause.message : "Unable to place your order. Please try again.");
     } finally { lock.current = false; setBusy(false); }
@@ -91,7 +102,8 @@ export function CartCheckout() {
       {visibleAddresses === null ? <p role="status">Loading addresses…</p> : visibleAddresses.length === 0 ? <p>Add a delivery address to continue. <Link href="/account/addresses/new" className="underline">Add address</Link></p> : <><label htmlFor="checkout-address" className="mb-2 block">Choose an address</label><select id="checkout-address" value={addressId} onChange={event => setAddressId(event.target.value)} disabled={busy} className="w-full rounded-md border border-olive/40 bg-cream p-3">{visibleAddresses.map(address => <option key={address.id} value={address.id}>{address.recipientName} — {address.addressLine1}, {address.city}{address.isDefault ? " (Default)" : ""}</option>)}</select><Link href="/account/addresses" className="mt-3 inline-block underline">Manage addresses</Link></>}
     </section>
     {!cart.hydrated || cart.pending ? <p role="status">Checking your bag…</p> : !cart.items.length ? <p>Your cart is empty. <Link href="/shop" className="underline">Continue Shopping</Link></p> : !validCart ? <p role="alert">Your cart has unavailable items or insufficient stock. <Link href="/cart" className="underline">Review cart</Link>.</p> : <>
-      {!currentPreview && <button type="button" disabled={!addressId || busy || !visibleAddresses} onClick={() => void loadPreview()} className="min-h-12 rounded-md bg-olive px-6 text-white disabled:opacity-50">{busy ? "Preparing preview…" : "Review order"}</button>}
+      {!currentPreview && !error && !!visibleAddresses?.length && <p role="status">Preparing your order preview…</p>}
+      {!currentPreview && error && !!visibleAddresses?.length && <button type="button" disabled={!addressId || busy} onClick={() => { requestedPreviewKey.current = ""; void loadPreview(); }} className="min-h-12 rounded-md bg-olive px-6 text-white disabled:opacity-50">{busy ? "Preparing preview…" : "Try again"}</button>}
       {currentPreview && <><section className="rounded-xl bg-peach p-5"><h2 className="mb-3 text-xl text-olive">Order preview</h2><h3 className="font-semibold">Deliver to</h3>{addressText(currentPreview.address)}<ul className="my-5 space-y-4">{currentPreview.items.map(item => <li key={item.id} className="flex gap-4 border-t border-olive/20 pt-4"><div className="w-24 shrink-0"><CartProductImage imageUrl={item.imageUrl} name={item.name} /></div><div><strong>{item.name}</strong>{item.size && <p>Size: {item.size}</p>}<p>Quantity: {item.quantity}</p>{item.unitPricePaise !== null && <p>Unit price: {formatCartMoney(item.unitPricePaise)}</p>}{item.lineTotalPaise !== null && <p>Line total: {formatCartMoney(item.lineTotalPaise)}</p>}</div></li>)}</ul><dl className="space-y-2 border-t border-olive/20 pt-4"><div className="flex justify-between"><dt>Subtotal</dt><dd>{formatCartMoney(currentPreview.subtotalPaise)}</dd></div><div className="flex justify-between"><dt>Shipping</dt><dd>{formatCartMoney(currentPreview.shippingPaise)}</dd></div><div className="flex justify-between"><dt>Discount</dt><dd>-{formatCartMoney(currentPreview.discountPaise)}</dd></div><div className="flex justify-between text-xl font-semibold"><dt>Final total</dt><dd>{formatCartMoney(currentPreview.totalPaise)}</dd></div></dl></section><section className="my-6 rounded-xl bg-cream p-5"><h2 className="text-xl text-olive">Test Payment</h2><p>No actual payment will be collected.</p><button type="button" disabled={busy || !validCart || !!uncertainRequest} onClick={() => void submitOrder({ addressId: currentPreview.addressId, previewId: currentPreview.previewId, paymentMethod: "dummy_online" })} className="mt-4 min-h-12 rounded-md bg-olive px-6 text-white disabled:opacity-50">{busy ? "Placing order…" : "Place Order"}</button></section></>}
       {uncertainRequest && <div className="space-x-4"><button type="button" disabled={busy} onClick={() => void submitOrder(uncertainRequest)} className="min-h-12 rounded-md bg-olive px-6 text-white disabled:opacity-50">Retry same order request</button><Link href="/account/orders" className="underline">Check My Orders</Link></div>}
     </>}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { clearWishlist, fetchWishlist, notifyWishlist, toggleWishlist, useWishlist } from "@/lib/wishlist";
 import type { SavedProduct } from "@/lib/wishlist-api";
-import type { Product } from "@/lib/products";
+import { productIsUnavailable, type Product } from "@/lib/products";
 import { preparePurchase } from "@/lib/product-purchase";
 import { getCartQuantityLimit, getProductImageUrl, getProductKey, MAX_CART_LINES } from "@/lib/cart/domain";
 import { cartActions, useCart } from "@/lib/cart/store";
@@ -22,7 +22,7 @@ function fromSaved(item: SavedProduct): Product {
     image: getProductImageUrl(item.imageUrl) || "/images/product-placeholder.svg",
     sizes: item.variants.map(v => ({
       variantId: v.id, size: v.size, maxQuantity: v.stockQuantity ?? undefined,
-      enabled: v.stockQuantity === null ? item.availability === "made_to_order" : v.stockQuantity > 0,
+      enabled: ["in_stock", "made_to_order"].includes(item.availability) && (v.stockQuantity === null ? item.availability === "made_to_order" : v.stockQuantity > 0),
     })),
   };
 }
@@ -38,8 +38,20 @@ function SavedCard({ product }: { product: Product }) {
   const cart = useCart();
   const wishlist = useWishlist();
   const sizes = product.sizes || [];
-  const available = product.available !== false && (!sizes.length || sizes.some(s => s.enabled));
+  const unavailable = productIsUnavailable(product);
+  const available = !unavailable;
   const href = "/products/" + encodeURIComponent(product.slug);
+  const media = (
+      <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-cream">
+        <Image ref={image} src={failed ? "/images/product-placeholder.svg" : product.image} unoptimized fill
+          alt={product.name} onError={() => setFailed(true)} className={`object-cover ${unavailable ? "scale-105 blur-[2px] sm:blur-[3px]" : ""}`} />
+        {unavailable && (
+          <span className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/90 px-2 py-1 text-[10px] font-semibold tracking-wide text-[#6a2438] shadow-sm sm:px-3 sm:text-xs">
+            Out of Stock
+          </span>
+        )}
+      </div>
+  );
 
   async function add(button: HTMLButtonElement) {
     if (lock.current || !available) return;
@@ -68,17 +80,18 @@ function SavedCard({ product }: { product: Product }) {
       void fetchWishlist();
     } finally { lock.current = false; setAdding(false); }
   }
-  return <article className="relative flex h-full flex-col rounded-xl bg-peach p-2 text-center sm:p-3">
-    <Link href={href} className="group">
-      <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-cream">
-        <Image ref={image} src={failed ? "/images/product-placeholder.svg" : product.image} unoptimized fill
-          alt={product.name} onError={() => setFailed(true)} className="object-cover" />
-      </div>
+  return <article className="relative flex h-full flex-col rounded-xl bg-peach p-2 text-center sm:p-3" aria-label={unavailable ? `${product.name}, out of stock` : undefined}>
+    {unavailable ? <div>
+      {media}
+      <h2 className="mt-4 break-words sm:text-lg">{product.name}</h2>
+      <ProductPrice price={product.price} />
+    </div> : <Link href={href} className="group">
+      {media}
       <h2 className="mt-4 break-words group-hover:text-olive sm:text-lg">{product.name}</h2>
       <ProductPrice price={product.price} />
       <span className="text-sm text-muted underline">View details</span>
-    </Link>
-    <WishlistHeart id={product.id} name={product.name} className="absolute right-3 top-3" />
+    </Link>}
+    {!unavailable && <WishlistHeart id={product.id} name={product.name} className="absolute right-3 top-3" />}
     <p className="my-2 text-sm text-olive">{!available ? "Out of Stock" : product.availability === "made_to_order" ? "Made to order" : "In stock"}</p>
     {!!sizes.length && <fieldset disabled={adding || !available} className="mb-3">
       <legend className="sr-only">Size for {product.name}</legend>

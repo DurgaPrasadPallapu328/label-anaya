@@ -1,5 +1,6 @@
 // Keep the current page revealed while this route resolves its uncached data.
 export const instant = false;
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getCategories } from "@/api/categories";
 import { Breadcrumbs } from "@/components/shop/breadcrumbs";
@@ -29,7 +30,9 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   return (
     <>
       <Breadcrumbs current={category.name} />
-      <CatalogGrid category={category.slug} />
+      <Suspense fallback={<p role="status" className="py-6 text-center">Loading products...</p>}>
+        <CatalogGrid category={category.slug} />
+      </Suspense>
     </>
   );
 }
