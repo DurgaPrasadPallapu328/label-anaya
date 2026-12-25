@@ -267,7 +267,7 @@ try {
   await click('input[value="M"]');
   await click('button[value="cart"]');
   await wait('!!document.querySelector(".cart-flight-layer")');
-  await check('document.querySelector("[data-cart-badge]").textContent.trim() === "0"', 'Badge held during decorative flight');
+  await check('!document.querySelector("[data-cart-badge]")', 'Empty bag has no count during decorative flight');
   await wait('document.querySelector(".cart-drawer-panel").open');
   await check('document.querySelector("[data-cart-badge]").textContent.trim() === "1"', 'Cart count after flight');
   await click('.cart-drawer-quantity button:last-child');
@@ -316,7 +316,7 @@ try {
   for (const width of [320,390,768,834,1024,1366,1920]) { await browser.viewport(width); await layout(`populated checkout ${width}`); }
   await click('#main-content button');
   await wait('[...document.querySelectorAll("#main-content [role=status]")].some(e=>e.checkVisibility()&&e.textContent.includes("Demo complete"))');
-  await check('document.querySelector("[data-cart-badge]").textContent.trim() === "0"', 'Buy Now does not change bag');
+  await check('!document.querySelector("[data-cart-badge]")', 'Buy Now does not change bag');
   report.interactions.push('Buy Now→mocked customer sign-in→populated checkout matrix→demo completion; bag unchanged, no real account/email/order/payment');
   console.log('Demo checkout passed');
 

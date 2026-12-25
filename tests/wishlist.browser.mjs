@@ -11,7 +11,7 @@ try {
   await browser.send('Page.navigate',{url:origin+'/products/'+product.slug});
   await check('document.querySelector("form .wishlist-heart:enabled")');
   await run('document.querySelector("form .wishlist-heart").click()');
-  await check('document.querySelector("header .wishlist-heart span")?.textContent==="1"');
+  await check('document.querySelector("form .wishlist-heart")?.getAttribute("aria-pressed")==="true" && !document.querySelector("header .wishlist-heart .cart-count")');
   await browser.send('Page.navigate',{url:origin+'/wishlist'});
   await check('document.querySelector("article fieldset button:enabled")');
   for (const width of [320,768,1440]) {

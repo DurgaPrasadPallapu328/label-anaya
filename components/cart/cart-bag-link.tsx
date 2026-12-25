@@ -11,9 +11,11 @@ export function CartBagLink() {
   return (
     <button data-cart-flight-target type="button" aria-haspopup="dialog" onClick={(event) => openCartDrawer(event.currentTarget)} className="icon-button relative" aria-label={`Shopping bag, ${count} ${count === 1 ? "item" : "items"}`}>
       <Icon name="bag" />
-      <span data-cart-badge className="cart-count absolute flex items-center justify-center bg-olive text-white" aria-hidden="true">
-        {count > 99 ? "99+" : count}
-      </span>
+      {count > 0 && (
+        <span data-cart-badge className="cart-count absolute flex items-center justify-center bg-olive text-white" aria-hidden="true">
+          {count > 99 ? "99+" : count}
+        </span>
+      )}
     </button>
   );
 }
