@@ -169,7 +169,7 @@ export function PasswordRecovery() {
     }
   }
 
-  return <AuthShell title={titles[step]} description={descriptions[step]}>
+  return <AuthShell variant="split" title={titles[step]} description={descriptions[step]}>
     {step === "done" ? <div className="recovery-success" role="status">
       <svg viewBox="0 0 24 24" width="52" height="52" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7" strokeWidth="2"/></svg>
       <Link className="auth-button" replace href="/login">Back to Login</Link>

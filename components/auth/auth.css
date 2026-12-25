@@ -15,7 +15,7 @@
 .auth-password button { position: absolute; inset-block: 0; inset-inline-end: .2rem; margin-block: auto; display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; padding: .625rem; border: 0; border-radius: .25rem; background: transparent; color: #454f20; }
 .auth-password button svg { width: 1.25rem; height: 1.25rem; flex-shrink: 0; }
 .auth-password button:focus-visible { outline-offset: -.125rem; }
-.auth-recovery { display: flex; justify-content: flex-end; margin-top: .25rem; font-size: .9rem; line-height: 1.5; }
+.auth-recovery { display: flex; justify-content: space-between; align-items: center; gap: .75rem 1rem; margin-top: .25rem; font-size: .9rem; line-height: 1.5; }
 .auth-recovery a { display: inline-flex; align-items: center; min-height: 2.75rem; padding-block: .5rem; }
 .auth-help { color: #6d604f; font-size: .9rem; margin-top: .4rem; line-height: 1.5; }
 .auth-error { color: #991b1b; margin-top: .4rem; line-height: 1.5; }
@@ -25,6 +25,7 @@
 .auth-button:disabled, .auth-fields:disabled { opacity: .65; }
 .auth-button:disabled { cursor: wait; }
 .auth-links { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; margin-top: 1.5rem; line-height: 1.5; }
+.auth-form > .auth-links { margin-top: 0; }
 .auth-links a, .auth-text-link, .auth-recovery a { color: #454f20; text-decoration: underline; text-underline-offset: .2em; }
 .auth-links a.auth-button { color: #fff; text-decoration: none; }
 .auth-account-details { display: grid; gap: 1rem; margin-top: 1.5rem; }
@@ -39,6 +40,35 @@
 .auth-address-default { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; }
 .auth-address-dialog { width: min(100% - 2rem, 24rem); border: .0625rem solid #454f2026; border-radius: .75rem; padding: 1.25rem; background: #fffaf5; }
 .auth-address-dialog::backdrop { background: #24130966; }
+
+.auth-page-split { max-width: none; }
+.auth-split-brand { display: none; }
+.auth-split-logo { display: inline-flex; align-items: center; gap: .55rem; width: max-content; color: #6b2637; text-decoration: none; }
+.auth-split-logo img { display: block; width: 2.4rem; height: auto; }
+.auth-split-logo span { font-size: 1.7rem; line-height: 1; }
+.auth-split-kicker { color: #6b2637; font-size: .78rem; letter-spacing: .22em; }
+.auth-split-heading { margin-top: 1rem; color: #6b2637; font-size: clamp(2.4rem, 5vw, 4.4rem); line-height: 1.05; }
+.auth-split-text { max-width: 28ch; margin-top: 1.25rem; color: #6d604f; line-height: 1.6; }
+.auth-split-footer { color: #6d604f; font-size: .9rem; }
+.auth-split-panel { min-width: 0; }
+
+@media (min-width: 48rem) {
+  /* Fixed overlay covers the shared header. body:has() cannot hide it: Cache
+     Components keeps the previous auth route in the document, display:none. */
+  .auth-page-split { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); height: 100dvh; min-height: 100dvh; overflow: hidden; background: #fff; }
+  .auth-split-brand { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; height: 100dvh; padding: clamp(1.5rem, 4vw, 3.5rem); background: #f8f1e8; }
+  .auth-split-copy { position: absolute; left: 50%; top: 50%; width: min(100% - 4rem, 28rem); transform: translate(-50%, -50%); text-align: center; }
+  .auth-split-text { margin-inline: auto; }
+  .auth-split-panel { display: flex; justify-content: center; height: 100dvh; overflow-y: auto; padding: clamp(1.5rem, 4vw, 3.5rem); background: #fff; }
+  .auth-page-split .auth-card { width: min(100%, 26rem); margin-block: auto; border: 0; border-radius: 0; padding: 0; background: transparent; }
+  .auth-page-split .auth-card h1 { color: #241309; }
+  #main-content.auth-page.auth-page-split {
+    width: 100%;
+    min-height: 100dvh;
+    display: grid;
+    padding: 0;
+  }
+}
 
 /* A fixed support stack covers input edges and recovery actions on narrow or
    zoomed auth screens. Keep both links below the form, without changing their
@@ -84,6 +114,7 @@
   .auth-button { min-height: var(--auth-control-height); padding-block: calc(var(--auth-control-padding) + .0625rem); }
   .auth-error:empty { margin-block: 0; }
   .auth-links { margin-top: clamp(.875rem, calc(var(--auth-available-height) * .022), 1.5rem); }
+  .auth-form > .auth-links { margin-top: 0; }
   .auth-notice { margin-block: var(--auth-section-space); padding: clamp(.75rem, calc(var(--auth-available-height) * .02), 1rem); }
   .auth-account-details { gap: clamp(.75rem, calc(var(--auth-available-height) * .02), 1rem); margin-top: var(--auth-section-space); }
   .auth-account-details dd { font-size: clamp(1rem, min(1.7vw, calc(var(--auth-available-height) * .026)), 1.1rem); }

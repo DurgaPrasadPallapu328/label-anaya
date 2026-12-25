@@ -65,6 +65,7 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
   const [success, setSuccess] = useState("");
   const [invalidLink, setInvalidLink] = useState(false);
   const cooldown = useCooldown();
+  const returnTo = search.get("returnTo") ? `?returnTo=${encodeURIComponent(safeReturnTo(search.get("returnTo")))}` : "";
   const prefill = useSyncExternalStore(
     () => () => {},
     () => action === "login" ? readLoginPrefill() : null,
@@ -124,17 +125,17 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
     {action === "login" && search.get("registered") === "1" && <p className="auth-notice" role="status">{search.get("verification") === "unavailable" ? "Your account has been created, but we could not send the verification email. Sign in to request another email from My Account." : "Your account has been created. Check your inbox for a verification link, then sign in. You can also sign in before verifying your email."}</p>}
     {success ? <div className="auth-notice" role="status">{success}</div> : !invalidLink && <form key={prefill ? "registered-prefill" : action} noValidate onSubmit={submit} className="auth-form" aria-label={labels[action]} aria-busy={busy}>
       <fieldset disabled={busy} className="auth-fields">{fields[action].map(field => <FormField key={field.name} field={{ ...field, defaultValue: prefill && (field.name === "email" || field.name === "password") ? prefill[field.name] : field.defaultValue }} error={errors[field.name]}>
-        {action === "login" && field.name === "password" && <div className="auth-recovery"><Link href="/forgot-password">Forgot password?</Link></div>}
+        {action === "login" && field.name === "password" && <div className="auth-recovery"><Link href={`/register${returnTo}`}>Create an account</Link><Link href="/forgot-password">Forgot password?</Link></div>}
       </FormField>)}</fieldset>
+      {action === "register" && <nav className="auth-links" aria-label="Account options"><Link href={`/login${returnTo}`}>Sign in</Link></nav>}
       <button className="auth-button" type="submit" disabled={busy || cooldown.remaining > 0}>{busy ? "Please wait…" : cooldown.remaining ? `Try again in ${cooldown.remaining}s` : labels[action]}</button>
     </form>}
     <p role="alert" className="auth-error">{error}</p>
     {invalidLink && <p className="auth-help">This link may have expired or already been used. Sign in and request a fresh verification email from My Account.</p>}
-    <nav className="auth-links" aria-label="Account options">
-      {action === "login" ? <Link href={`/register${search.get("returnTo") ? `?returnTo=${encodeURIComponent(safeReturnTo(search.get("returnTo")))}` : ""}`}>Create an account</Link> : <Link href={`/login${search.get("returnTo") ? `?returnTo=${encodeURIComponent(safeReturnTo(search.get("returnTo")))}` : ""}`}>Sign in</Link>}
-      {action === "register" && <Link href="/forgot-password">Recover your password</Link>}
+    {action !== "login" && action !== "register" && <nav className="auth-links" aria-label="Account options">
+      <Link href={`/login${returnTo}`}>Sign in</Link>
       {action === "verify-email" && <Link href="/account">My Account / resend verification</Link>}
       {action === "change-password" && <Link href="/account">My Account</Link>}
-    </nav>
+    </nav>}
   </>;
 }

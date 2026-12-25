@@ -27,8 +27,8 @@ try {
     })()`);
   }
   await send("Page.navigate", { url: "http://127.0.0.1:3159/login" });
-  await wait('document.readyState === "complete" && !!document.querySelector(".auth-recovery a")');
-  await click(".auth-recovery a");
+  await wait('document.readyState === "complete" && !!document.querySelector(".auth-recovery a[href=\'/forgot-password\']")');
+  await click('.auth-recovery a[href="/forgot-password"]');
   await shown("Send OTP");
   await run(`window.realTime = Date.now; window.offset = 0; Date.now = () => realTime() + offset;
     window.calls = []; window.realFetch = window.fetch;

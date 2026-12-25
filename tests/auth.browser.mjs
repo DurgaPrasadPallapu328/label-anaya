@@ -160,9 +160,23 @@ async function layout(label) {
   await check('[...document.querySelectorAll(".auth-field input")].every(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth&&r.height>=44})', `${label}: fluid accessible inputs`);
   await check('document.querySelectorAll(".floating-social-contact").length === 1', `${label}: shared social controls preserved`);
   await check(`(() => {
-    const card = document.querySelector('.auth-page').getBoundingClientRect();
+    const page = document.querySelector('.auth-page');
+    const card = page.getBoundingClientRect();
     const body = document.body.getBoundingClientRect();
     const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    if (page.classList.contains('auth-page-split') && innerWidth >= 768) {
+      const brand = document.querySelector('.auth-split-brand').getBoundingClientRect();
+      const panel = document.querySelector('.auth-split-panel').getBoundingClientRect();
+      const form = document.querySelector('.auth-card').getBoundingClientRect();
+      const copy = document.querySelector('.auth-split-copy').getBoundingClientRect();
+      return brand.right <= panel.left + 1 && form.left >= panel.left - 1 && form.right <= panel.right + 1
+        && Math.abs((copy.top + copy.bottom) / 2 - innerHeight / 2) <= 2
+        && Math.abs((copy.left + copy.right) / 2 - (brand.left + brand.right) / 2) <= 2;
+    }
+    if (page.classList.contains('auth-page-split')) {
+      const brand = document.querySelector('.auth-split-brand');
+      return getComputedStyle(brand).display === 'none' && card.width <= root * 34 && Math.abs(card.left - body.left - (body.width - card.width) / 2) <= 1;
+    }
     return card.width <= root * 34 && Math.abs(card.left - body.left - (body.width - card.width) / 2) <= 1;
   })()`, `${label}: compact centered card`);
   await check(`(() => {
@@ -174,12 +188,22 @@ async function layout(label) {
           && parseFloat(getComputedStyle(field.querySelector('input')).paddingInlineEnd) >= button.width + input.right - button.right;
       });
   })()`, `${label}: consistent inputs and inset touch targets`);
+  if (label.startsWith('/register ')) await check(`(() => {
+    const signIn = document.querySelector('.auth-form .auth-links a[href^="/login"]');
+    const submit = document.querySelector('.auth-form [type=submit]');
+    return !!signIn && !!submit && signIn.getBoundingClientRect().bottom <= submit.getBoundingClientRect().top + 1
+      && !document.querySelector('a[href="/forgot-password"]') && !document.body.textContent.includes('Recover your password');
+  })()`, `${label}: sign in sits above create account without password recovery`);
   if (label.startsWith('/login ')) await check(`(() => {
     const field = document.querySelector('[name=password]').closest('.auth-field');
     const link = field.querySelector('a[href="/forgot-password"]');
     if (!link || field.querySelector('.auth-help')) return false;
-    const input = field.querySelector('input').getBoundingClientRect(), recovery = link.getBoundingClientRect();
-    return recovery.top >= input.bottom && Math.abs(recovery.right - input.right) <= 1 && document.querySelectorAll('a[href="/forgot-password"]').length === 1;
+    const create = field.querySelector('a[href^="/register"]');
+    const submit = document.querySelector('.auth-form [type=submit]').getBoundingClientRect();
+    const input = field.querySelector('input').getBoundingClientRect(), recovery = link.getBoundingClientRect(), account = create?.getBoundingClientRect();
+    return !!create && recovery.top >= input.bottom && Math.abs(recovery.right - input.right) <= 1 && document.querySelectorAll('a[href="/forgot-password"]').length === 1
+      && account.top >= input.bottom && Math.abs(account.left - input.left) <= 1 && Math.abs(account.top - recovery.top) <= 2
+      && recovery.bottom <= submit.top + 1 && account.bottom <= submit.top + 1;
   })()`, `${label}: right-aligned recovery without login password guidance`);
   report.layouts.push(label);
 }
@@ -299,7 +323,7 @@ try {
   report.checks.push('registration success returns to login with filled details and makes no session requests');
   console.log('Registration: validation, password controls and mail failure passed');
   await navigate('/register'); await fill({ firstName: 'Test', email: 'existing@example.invalid', password: 'test password12', confirmPassword: 'test password12' }); await submit();
-  await wait(text('already registered')); await check(`!!document.querySelector('a[href="/forgot-password"]')`, '409 offers recovery');
+  await wait(text('already registered')); await check(`!document.querySelector('a[href="/forgot-password"]') && !!document.querySelector('.auth-form .auth-links a[href^="/login"]')`, '409 keeps sign in and omits password recovery');
   for (const [email, expected] of [['invalid@example.invalid', 'Invalid email'], ['blocked@example.invalid', 'Account unavailable'], ['offline@example.invalid', 'Unable to reach'], ['limited@example.invalid', 'Too many requests']]) {
     await navigate('/login'); await fill({ email, password: 'test password12' }); await submit(); await wait(text(expected));
     if (email.startsWith('limited')) await check('document.querySelector(".auth-form button[type=submit]").disabled', '429 disables repeat attempts for cooldown');
