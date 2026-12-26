@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { Icon } from "@/components/ui/icon";
 import { authRequest, AuthError } from "@/lib/auth/client";
 import { useSession } from "./session-provider";
+import "./auth.css";
 
 const emptyCode = () => Array<string>(6).fill("");
 const clock = (s: number) => [Math.floor(s / 60), s % 60].map(n => String(n).padStart(2, "0")).join(":");
 const primary = "min-h-11 rounded-md bg-olive px-5 text-white disabled:opacity-50";
 
-type Props = { checkout?: boolean; required?: boolean; onVerified?: () => void };
+type Props = { checkout?: boolean; required?: boolean; onVerified?: () => void; link?: boolean };
 
-export function VerificationReminder({ checkout, required, onVerified }: Props) {
+export function VerificationReminder({ checkout, required, onVerified, link }: Props) {
   const { user, setCustomer } = useSession();
   const inline = useRef<HTMLElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -118,12 +120,14 @@ export function VerificationReminder({ checkout, required, onVerified }: Props) 
 
   const controls = <>
       {confirmed ? <button className={primary} disabled={!!busy} onClick={() => void request("send")}>Refresh verification status</button> : <>
-      {(!checkout || !!expires) && <p className="my-3 wrap-anywhere">{expires ? "Enter the OTP sent to" : "Send a six-digit OTP to"} <strong>{user.email}</strong></p>}
-      {!!expires && <form onSubmit={event => { event.preventDefault(); void request("verify"); }}>
-        <p className="mb-2 font-medium">Enter OTP</p>
-        <div className="grid grid-cols-6 gap-1.5">
+      {(!checkout || !!expires) && (checkout
+        ? <p className="my-3 wrap-anywhere">{expires ? "Enter the OTP sent to" : "Send a six-digit OTP to"} <strong>{user.email}</strong></p>
+        : <><p className="auth-verify-copy">{expires ? "Enter the six-digit code sent to" : "We'll send a six-digit code to"}</p><p className="auth-verify-email">{user.email}</p></>)}
+      {!!expires && <form className={checkout ? undefined : "auth-verify-otp"} onSubmit={event => { event.preventDefault(); void request("verify"); }}>
+        <p className={checkout ? "mb-2 font-medium" : "auth-verify-otp-label"}>Enter OTP</p>
+        <div className={checkout ? "grid grid-cols-6 gap-1.5" : "auth-verify-digits"}>
           {digits.map((digit, i) => <input key={i} ref={el => { inputs.current[i] = el; }}
-            className="h-12 min-w-0 rounded-md border border-olive/40 bg-white text-center text-lg focus:outline-olive"
+            className={checkout ? "h-12 min-w-0 rounded-md border border-olive/40 bg-white text-center text-lg focus:outline-olive" : undefined}
             aria-label={`OTP digit ${i + 1}`} inputMode="numeric" autoComplete={i ? "off" : "one-time-code"}
             disabled={!active || !!busy} value={digit} maxLength={i ? 1 : 6}
             onFocus={event => event.currentTarget.select()}
@@ -136,15 +140,15 @@ export function VerificationReminder({ checkout, required, onVerified }: Props) 
               }
             }} />)}
         </div>
-        <p className="my-3 text-sm tabular-nums">{attempts >= 5 ? "Attempt limit reached. Request a new OTP." : remaining ? "OTP expires in " + clock(remaining) : "OTP expired. Request a new OTP."}</p>
-        <button className={primary + " w-full"} disabled={!!busy || !active || digits.includes("")}>{busy === "verify" ? "Verifying..." : "Verify OTP"}</button>
+        <p className={checkout ? "my-3 text-sm tabular-nums" : "auth-verify-timer"}>{attempts >= 5 ? "Attempt limit reached. Request a new OTP." : remaining ? "OTP expires in " + clock(remaining) : "OTP expired. Request a new OTP."}</p>
+        <button className={checkout ? primary + " w-full" : "auth-button"} disabled={!!busy || !active || digits.includes("")}>{busy === "verify" ? "Verifying..." : "Verify OTP"}</button>
       </form>}
-      {(!checkout || !!expires) && <button type="button" className={expires ? "mt-3 min-h-11 w-full underline disabled:no-underline" : primary + " w-full"}
+      {(!checkout || !!expires) && <button type="button" className={checkout ? (expires ? "mt-3 min-h-11 w-full underline disabled:no-underline" : primary + " w-full") : (expires ? "auth-text-link auth-verify-resend" : "auth-button")}
         disabled={!!busy || cooldown > 0} onClick={() => void request("send")}>
         {busy === "send" ? "Sending..." : cooldown ? "Resend OTP in " + clock(cooldown) : expires ? "Resend OTP" : "Send OTP"}
       </button>}
       </>}
-      {error && <p role="alert" className="mt-2 text-sm text-red-800">{error}</p>}
+      {error && <p role="alert" className={checkout ? "mt-2 text-sm text-red-800" : "auth-error"}>{error}</p>}
   </>;
 
   if (checkout) return <section ref={inline} tabIndex={-1} aria-labelledby={title} className="mt-6 rounded-xl bg-peach p-5">
@@ -160,18 +164,23 @@ export function VerificationReminder({ checkout, required, onVerified }: Props) 
     <div className="max-w-sm">{controls}</div>
   </section>;
 
-  return <div>
-    <button type="button" className={primary} onClick={() => {
+  return <div className={link ? "inline-flex items-center" : undefined}>
+    <button type="button" className={link ? "auth-text-link" : primary} onClick={() => {
       setNow(Date.now());
       dialog.current?.showModal();
       inputs.current[0]?.focus();
     }}>Verify Email</button>
-    <dialog ref={dialog} aria-labelledby={title} className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm rounded-xl bg-cream p-5 text-olive shadow-xl backdrop:bg-black/40 sm:p-7">
-      <div className="flex items-center justify-between">
-        <h2 id={title} className="text-xl">Verify your email</h2>
-        <button type="button" className="size-11 text-2xl" aria-label="Close" onClick={() => dialog.current?.close()}>&times;</button>
+    <dialog ref={dialog} aria-labelledby={title} className="auth-verify-dialog" onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+      <div className="auth-verify-dialog-panel">
+        <div className="auth-verify-dialog-header">
+          <div>
+            <p className="auth-eyebrow">LABEL ANAYA</p>
+            <h2 id={title}>Verify your email</h2>
+          </div>
+          <button type="button" className="auth-verify-dialog-close" aria-label="Close" onClick={() => dialog.current?.close()}><Icon name="close" /></button>
+        </div>
+        {controls}
       </div>
-      {controls}
     </dialog>
   </div>;
 }
