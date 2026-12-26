@@ -9,6 +9,7 @@ import { ProductPurchase } from "@/components/shop/product-purchase";
 import { getProducts } from "@/api/products";
 import { ProductInformationAccordion } from "@/components/shop/product-information";
 import { RelatedProducts } from "@/components/shop/related-products";
+import { Reviews } from "@/components/shop/reviews";
 import { ProductPrice } from "@/components/shop/product-price";
 
 

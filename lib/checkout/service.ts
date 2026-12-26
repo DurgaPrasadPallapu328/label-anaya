@@ -12,7 +12,7 @@ function entity(value: unknown, key: "preview" | "order") {
 }
 
 export type DeliveryAddress = { id: string; recipientName: string; phone: string; lines: string[] };
-export type OrderItem = { id: string; name: string; sku: string; size: string; quantity: number; imageUrl: string | null; unitPricePaise: number | null; lineTotalPaise: number | null };
+export type OrderItem = { id: string; productId: string; canReview: boolean; hasReviewed: boolean; reviewStatus: string; name: string; sku: string; size: string; quantity: number; imageUrl: string | null; unitPricePaise: number | null; lineTotalPaise: number | null };
 export type StatusEntry = { status: string; at: string };
 export type Cancellation = { reason: string; cancelledAt: string; actorRole: string };
 export type Refund = { status: string; simulated: boolean; amountPaise: number | null; refundedAt: string };
@@ -50,7 +50,10 @@ function parseItems(value: unknown): OrderItem[] {
   if (!Array.isArray(value)) return [];
   return value.map((value, index) => {
     const item = row(value); const product = row(item.product); const quantity = amount(item.quantity);
-    return { id: text(item.id ?? item.productId) || String(index), name: text(item.name ?? item.productName ?? product.name) || "Product", sku: text(item.sku ?? product.sku),
+    return {
+      canReview: item.canReview === true && item.hasReviewed !== true && !!text(item.id ?? item.orderItemId),
+      hasReviewed: item.hasReviewed === true, reviewStatus: text(item.reviewStatus),
+      productId: text(item.productId ?? product.id), id: text(item.id ?? item.orderItemId ?? item.productId) || String(index), name: text(item.name ?? item.productName ?? product.name) || "Product", sku: text(item.sku ?? product.sku),
       size: text(item.size ?? product.size), quantity: quantity ?? 0,
       imageUrl: getProductImageUrl(text(item.imageUrl ?? product.imageUrl)),
       unitPricePaise: amount(item.unitPricePaise ?? item.unitPriceMinor ?? product.unitPriceMinor),
