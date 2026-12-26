@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addCartItem, updateCartQuantity, parseCartLines, getCartSubtotal,
+  addCartItem, canMergeCartLine, updateCartQuantity, parseCartLines, getCartSubtotal,
   getCartItemCount, getProductImageUrl, getCartQuantityLimit, formatCartMoney,
 } from '../lib/cart/domain.ts';
 import { buildCheckoutRequest } from '../lib/cart/checkout.ts';
@@ -13,6 +13,14 @@ const product = {
   availability: { status: 'unknown' },
 };
 const line = { id: 'line-1', product, quantity: 1 };
+
+test('guest merge excludes demo products and invalid variants', () => {
+  const valid = { ...product, productId: 'd05cc077-a1e4-41ba-b816-e9efcf258471' };
+  assert.equal(canMergeCartLine(line), false);
+  assert.equal(canMergeCartLine({ ...line, product: valid }), true);
+  assert.equal(canMergeCartLine({ ...line, product: { ...valid, variantId: 'S' } }), false);
+  assert.equal(canMergeCartLine({ ...line, product: { ...valid, variantId: valid.productId } }), true);
+});
 
 test('starts empty and adds only explicit products, preserving minor-unit totals', () => {
   const empty = [];

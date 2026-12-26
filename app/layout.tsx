@@ -1,5 +1,6 @@
 import { WishlistBridge } from "@/components/shop/wishlist-controls";
 import { Header } from "@/components/home/header";
+import { Footer } from "@/components/home/footer";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { CartDrawer } from "@/components/cart/cart-drawer";
 import { WhatsAppContact } from "@/components/ui/whatsapp-contact";
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <a className="skip-link" href="#main-content">Skip to content</a>
           <Header />
           <Suspense fallback={<BrandLoader />}>{children}</Suspense>
+          <Footer />
           <CartDrawer />
           <WhatsAppContact />
         </NavigationBrandLoader></SessionProvider>

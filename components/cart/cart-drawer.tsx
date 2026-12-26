@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { drawerLoginPath, openCartDrawer } from "@/lib/cart/drawer";
 import { cartActions, useCart } from "@/lib/cart/store";
 import { formatCartMoney, getCartQuantityLimit } from "@/lib/cart/domain";
 import { Icon } from "@/components/ui/icon";
@@ -29,8 +31,20 @@ const styles = {
   "empty": "cart-drawer-empty"
 };
 
+function ResumeBag() {
+  const search = useSearchParams();
+  useEffect(() => {
+    const page = new URL(window.location.href);
+    if (search.get("resumeBag") !== "1" || page.searchParams.get("resumeBag") !== "1") return;
+    page.searchParams.delete("resumeBag");
+    window.history.replaceState(null, "", page.href);
+    openCartDrawer(document.querySelector<HTMLElement>("[data-cart-flight-target]"));
+  }, [search]);
+  return null;
+}
+
 export function CartDrawer() {
-  const { items, hydrated, persistent, itemCount, subtotalPaise, pending, error } = useCart();
+  const { items, hydrated, persistent, itemCount, subtotalPaise, pending, error, accountId } = useCart();
   const { user } = useSession();
   const panel = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -64,6 +78,9 @@ export function CartDrawer() {
   }
 
   return <>
+    {user && accountId === user.id && hydrated && !pending && (
+      <Suspense fallback={null}><ResumeBag /></Suspense>
+    )}
     <dialog ref={panel} className={styles.drawer} aria-labelledby={titleId} onClick={(event) => { if (event.target === event.currentTarget) panel.current?.close(); }} onClose={() => {
       if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
       opener.current = null;
@@ -82,7 +99,10 @@ export function CartDrawer() {
             </li>;
           })}</ul>}
           {!persistent && <p role="status" className={styles.note}>Your bag is available in this tab. Reloading may clear it.</p>}
-          {error && <p role="alert" className={styles.note}>{error}</p>}
+          {error && <p role="alert" className={styles.note}>{error}{" "}
+            <button type="button" disabled={pending} className="underline" onClick={() =>
+              void cartActions.mergeGuestCart().then(() => cartActions.fetchCart()).catch(() => {})}>Try again</button>
+          </p>}
         </div>
         {!!items.length && <footer className={styles.footer} aria-labelledby={`${titleId}-summary`}>
           <h3 id={`${titleId}-summary`} className="cart-drawer-summary-heading">Order Summary</h3>
@@ -91,7 +111,10 @@ export function CartDrawer() {
             <div><dt>Shipping</dt><dd className={styles.note}>At checkout</dd></div>
             <div className={styles.total}><dt>Estimated Total</dt><dd><strong>{formatCartMoney(subtotal)}</strong></dd></div>
           </dl>
-          <button type="button" disabled={pending || items.some(item => item.needsAttention || item.quantity > getCartQuantityLimit(item.product))} onClick={() => { panel.current?.close(); navigateWithBrandLoader(!user ? "/login?returnTo=%2Fcheckout" : "/checkout"); }} className={styles.primary} aria-describedby={`${titleId}-checkout`}><Icon name="bag" />Proceed to Checkout</button>
+          <button type="button" disabled={pending || (!!user && items.some(item => item.needsAttention || item.quantity > getCartQuantityLimit(item.product)))} onClick={() => {
+            panel.current?.close();
+            navigateWithBrandLoader(user ? "/checkout" : drawerLoginPath());
+          }} className={styles.primary} aria-describedby={`${titleId}-checkout`}><Icon name="bag" />Proceed to Checkout</button>
           <p id={`${titleId}-checkout`} className={styles.note}>Prices and availability will be confirmed at checkout.</p>
         </footer>}
       </div>

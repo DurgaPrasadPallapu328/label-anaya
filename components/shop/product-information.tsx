@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type ReactNode } from "react";
 import type { Product } from "@/lib/products";
+import { useSizeGuide } from "./size-guide";
 import { getWhatsAppUrl } from "@/lib/whatsapp";
 import "./product-information.css";
 
@@ -12,11 +13,12 @@ function BenefitIcon({ kind }: { kind: "delivery" | "fit" | "support" }) {
 }
 
 export function ProductBenefitsStrip({ onOpen, controls }: { onOpen: (topic: Topic) => void; controls: Record<Topic, string> }) {
+  const { openGuide } = useSizeGuide();
   const supportUrl = getWhatsAppUrl(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER);
   const support = <><BenefitIcon kind="support" /><span><span className="product-benefit-label">Need Assistance?</span><span className="product-benefit-copy">{supportUrl ? "We're here to help" : "Support details will be updated soon"}</span></span></>;
   return <div className="product-benefits" role="group" aria-label="Shopping information">
     <button type="button" aria-controls={controls.delivery} onClick={() => onOpen("delivery")}><BenefitIcon kind="delivery" /><span><span className="product-benefit-label">Delivery Information</span><span className="product-benefit-copy">View delivery details</span></span></button>
-    <button type="button" aria-controls={controls.fit} onClick={() => onOpen("fit")}><BenefitIcon kind="fit" /><span><span className="product-benefit-label">Find Your Fit</span><span className="product-benefit-copy">Explore our size guide</span></span></button>
+    <button type="button" aria-haspopup="dialog" onClick={openGuide}><BenefitIcon kind="fit" /><span><span className="product-benefit-label">Find Your Fit</span><span className="product-benefit-copy">Explore our size guide</span></span></button>
     {supportUrl ? <a href={supportUrl} target="_blank" rel="noopener noreferrer">{support}</a> : <div className="product-benefit-unavailable">{support}</div>}
   </div>;
 }

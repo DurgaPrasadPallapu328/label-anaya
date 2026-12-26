@@ -1,7 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import { AuthError } from "@/lib/auth/client";
-import { addCartItem, getCartItemCount, getCartSubtotal, parseCartLines, updateCartQuantity, type CartLine, type CartProduct } from "./domain";
+import { addCartItem, canMergeCartLine, getCartItemCount, getCartSubtotal, parseCartLines, updateCartQuantity, type CartLine, type CartProduct } from "./domain";
 import { cartService, type BackendCart } from "./service";
 import { CART_STORAGE_KEY, decodeCartSnapshot, readStoredCart, writeStoredCart } from "./storage";
 import type { Product } from "@/lib/products";
@@ -51,7 +51,25 @@ export const cartActions = {
   removeItem(id: string) { return this.removeFromCart(id); },
   removeFromCart(id: string): Promise<void> { if (!account) { saveGuest(getSnapshot().items.filter(item => item.id !== id)); return Promise.resolve(); } return mutation(() => cartService.removeFromCart(id)); },
   clearCart(): Promise<void> { if (!account) { saveGuest([]); return Promise.resolve(); } return mutation(() => cartService.clearCart()); },
-  mergeGuestCart(): Promise<void> { if (!account) return Promise.resolve(); const guest = readStoredCart().items; if (!guest.length) return Promise.resolve(); const version = epoch; return mutation(async () => { const result = await cartService.mergeGuestCart(guest.map(({ product, quantity }) => ({ productId: product.productId, variantId: product.variantId ?? null, quantity }))); if (version === epoch) { window.localStorage.removeItem(CART_STORAGE_KEY); window.dispatchEvent(new Event("label-anaya:guest-cart-merged")); } return result; }); },
+  mergeGuestCart(): Promise<void> {
+    if (!account) return Promise.resolve();
+    const guest = readStoredCart().items.filter(canMergeCartLine);
+    if (!guest.length) return Promise.resolve();
+    const version = epoch;
+    return mutation(async () => {
+      const result = await cartService.mergeGuestCart(guest.map(({ product, quantity }) => ({
+        productId: product.productId, variantId: product.variantId ?? null, quantity,
+      })));
+      if (version === epoch) {
+        const merged = new Set(guest.map(line => line.id));
+        const remaining = readStoredCart().items.filter(line => !merged.has(line.id));
+        if (remaining.length) writeStoredCart(remaining);
+        else window.localStorage.removeItem(CART_STORAGE_KEY);
+        window.dispatchEvent(new Event("label-anaya:guest-cart-merged"));
+      }
+      return result;
+    });
+  },
   replaceItems(items: unknown) { if (!account) saveGuest(parseCartLines(items)); },
   clearError() { state = { ...state, error: "" }; emit(); },
 };

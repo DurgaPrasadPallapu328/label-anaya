@@ -312,6 +312,8 @@ try {
   await click('input[value="S"]'); await click('button[value="buy-now"]');
   await wait('location.pathname === "/login"'); await ready();
   await evaluate(`(() => { for (const [name,value] of Object.entries({email:'test@example.invalid',password:'test password12'})) { const e=document.querySelector('[name="'+name+'"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,value); e.dispatchEvent(new Event('input',{bubbles:true})); } document.querySelector('.auth-form').requestSubmit(); })()`);
+  await wait('location.pathname === "/products/responsive-kurtis" && document.querySelector("input[value=S]:checked") && !document.querySelector("dialog[open]")');
+  await evaluate('document.querySelector("button[value=buy-now]").click()');
   await wait('location.pathname === "/checkout"'); await ready();
   for (const width of [320,390,768,834,1024,1366,1920]) { await browser.viewport(width); await layout(`populated checkout ${width}`); }
   await click('#main-content button');

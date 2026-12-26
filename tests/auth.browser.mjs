@@ -481,7 +481,9 @@ try {
   const selection = await evaluate('sessionStorage.getItem("label-anaya:buy-now:demo")');
   const bag = await evaluate('localStorage.getItem("label-anaya:cart:v1")');
   const wishlist = await evaluate('localStorage.getItem("label-anaya:wishlist:v1")');
-  await fill({ email: user.email, password: 'test password12' }); await submit(); await wait('location.pathname === "/checkout"');
+  await fill({ email: user.email, password: 'test password12' }); await submit(); await wait('location.pathname === "/products/responsive-kurtis" && document.querySelector("input[value=S]:checked") && !document.querySelector("dialog[open]")');
+  await evaluate('document.querySelector("button[value=buy-now]").click()');
+  await wait('location.pathname === "/checkout"');
   await wait(text('Responsive Kurtis'));
   assert.equal(await evaluate('sessionStorage.getItem("label-anaya:buy-now:demo")'), selection);
   await evaluate('[...document.querySelectorAll("#main-content button")].find(e=>e.textContent.includes("Complete demo")).click()'); await wait(text('Demo complete'));

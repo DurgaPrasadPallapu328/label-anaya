@@ -102,6 +102,13 @@ function isText(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0 && value.length <= 500;
 }
 
+const cartUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function canMergeCartLine({ product }: CartLine) {
+  return cartUuid.test(product.productId)
+    && (product.variantId == null || cartUuid.test(product.variantId));
+}
+
 /** Validate both persisted snapshots and future API responses at the data boundary. */
 export function parseCartLines(value: unknown): CartLine[] {
   if (!Array.isArray(value)) return [];
