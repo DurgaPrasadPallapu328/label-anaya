@@ -37,6 +37,9 @@ export function parseProducts(body: unknown): Product[] {
     return {
       id: required(item.id), slug: required(item.slug), name,
       categoryName: required(item.categoryName), categorySlug: required(item.categorySlug),
+      ...(typeof item.averageRating === "number" && item.averageRating >= 1 && item.averageRating <= 5 &&
+        typeof item.reviewCount === "number" && Number.isSafeInteger(item.reviewCount) && item.reviewCount > 0
+        ? { averageRating: item.averageRating, reviewCount: item.reviewCount } : {}),
       price: price / 100, sizes, images,
       availability: optional(item.availability),
       available: !["out_of_stock", "unavailable"].includes(String(item.availability)),

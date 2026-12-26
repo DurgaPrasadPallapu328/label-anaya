@@ -7,6 +7,8 @@ export interface Product {
   name: string;
   slug: string;
   categoryName: string;
+  averageRating?: number;
+  reviewCount?: number;
   description?: string;
   fabric?: string;
   careInstructions?: string;
