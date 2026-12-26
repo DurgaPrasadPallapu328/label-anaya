@@ -33,7 +33,7 @@ export function validateAuth(action: string, input: Record<string, unknown>) {
   }
   if (["register", "change-password", "reset-password"].includes(action) && "confirmPassword" in input && value("confirmPassword") !== (data.newPassword ?? data.password)) errors.confirmPassword = "Passwords do not match.";
   if (action === "change-password" && data.currentPassword === data.newPassword) errors.newPassword = "Choose a different new password.";
-  if (action === "verify-reset-otp") {
+  if (action === "verify-reset-otp" || action === "verify-email-otp") {
     data.otp = value("otp");
     if (!/^\d{6}$/.test(data.otp)) errors.otp = "Enter the six-digit code.";
   }

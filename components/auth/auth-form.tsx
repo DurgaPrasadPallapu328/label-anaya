@@ -101,7 +101,6 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
         const params = new URLSearchParams({ registered: "1" });
         const returnTo = search.get("returnTo");
         if (returnTo) params.set("returnTo", safeReturnTo(returnTo));
-        if (result.verification === "unavailable") params.set("verification", "unavailable");
         router.replace(`/login?${params.toString()}`);
       } else if (action === "verify-email") {
         setSuccess("Your email has been verified.");
@@ -122,7 +121,7 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
 
   return <>
     {action === "login" && search.get("passwordChanged") === "1" && <p className="auth-notice" role="status">Your password has been updated. Please sign in again.</p>}
-    {action === "login" && search.get("registered") === "1" && <p className="auth-notice" role="status">{search.get("verification") === "unavailable" ? "Your account has been created, but we could not send the verification email. Sign in to request another email from My Account." : "Your account has been created. Check your inbox for a verification link, then sign in. You can also sign in before verifying your email."}</p>}
+    {action === "login" && search.get("registered") === "1" && <p className="auth-notice" role="status">Your account has been created. Sign in to verify your email.</p>}
     {success ? <div className="auth-notice" role="status">{success}</div> : !invalidLink && <form key={prefill ? "registered-prefill" : action} noValidate onSubmit={submit} className="auth-form" aria-label={labels[action]} aria-busy={busy}>
       <fieldset disabled={busy} className="auth-fields">{fields[action].map(field => <FormField key={field.name} field={{ ...field, defaultValue: prefill && (field.name === "email" || field.name === "password") ? prefill[field.name] : field.defaultValue }} error={errors[field.name]}>
         {action === "login" && field.name === "password" && <div className="auth-recovery"><Link href={`/register${returnTo}`}>Create an account</Link><Link href="/forgot-password">Forgot password?</Link></div>}

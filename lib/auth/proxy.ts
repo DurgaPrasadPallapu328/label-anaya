@@ -11,6 +11,8 @@ const routes: Record<string, { method: string; protected?: boolean; body?: boole
   "verify-reset-otp": { method: "POST", body: true },
   "forgot-password": { method: "POST", body: true },
   "reset-password": { method: "POST", body: true },
+  "send-verification-otp": { method: "POST", protected: true, body: true },
+  "verify-email-otp": { method: "POST", protected: true, body: true },
   "verify-email": { method: "POST", body: true },
   "send-verification-email": { method: "POST", protected: true },
 };
@@ -90,6 +92,16 @@ export async function handleAuth(request: Request, action: string, options: { fe
         const seconds = retry && /^\d+$/.test(retry) ? Number(retry) : Math.ceil((Date.parse(retry ?? "") - Date.now()) / 1000);
         headers.set("Retry-After", String(Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 60));
       }
+      if (action === "send-verification-otp" || action === "verify-email-otp") {
+        const errors = new Map([
+          ["INVALID_OTP", "Invalid or expired OTP."],
+          ["OTP_RESEND_COOLDOWN", "Please wait before requesting another OTP."],
+          ["RATE_LIMIT_EXCEEDED", "Too many attempts. Please try again later."],
+          ["EMAIL_SERVICE_UNAVAILABLE", "Email service unavailable. Please try again later."],
+        ]);
+        if (errors.has(payload?.code)) return respond({ code: payload.code, error: errors.get(payload.code) }, upstream.status);
+        return respond({ error: upstream.status === 401 ? messages[401] : "Unable to verify your email. Please try again later." }, upstream.status);
+      }
       if (["forgot-password", "verify-reset-otp", "reset-password"].includes(action)) {
         const errors = new Map([
           ["INVALID_EMAIL", "Enter a valid email address."],
@@ -130,6 +142,13 @@ export async function handleAuth(request: Request, action: string, options: { fe
       return respond(action === "register" ? { user, verification: ["sent", "cooldown", "unavailable"].includes(payload.verification) ? payload.verification : "unavailable" } : { user }, upstream.status);
     }
     if (["change-password", "reset-password"].includes(action)) { clearCookie(); return respond({ message: "Password updated. Please sign in again." }, upstream.status); }
+    if (action === "send-verification-otp") {
+      if (payload?.verification === "already_verified" && payload.emailVerified === true) return respond({ verification: "already_verified", emailVerified: true }, 200);
+      const { verification, expiresIn, resendAfter } = payload ?? {};
+      if (verification !== "otp_sent" || !Number.isSafeInteger(expiresIn) || expiresIn <= 0 || !Number.isSafeInteger(resendAfter) || resendAfter < 0) return unexpected();
+      return respond({ verification, expiresIn, resendAfter }, 200);
+    }
+    if (action === "verify-email-otp") return payload?.emailVerified === true ? respond({ emailVerified: true }, 200) : unexpected();
     if (action === "send-verification-email") {
       if (!["sent", "already_verified"].includes(payload?.verification)) return respond({ error: "Invalid response from the email service." }, 502);
       return respond({ verification: payload.verification }, upstream.status);
