@@ -17,7 +17,26 @@ export type StatusEntry = { status: string; at: string };
 export type Cancellation = { reason: string; cancelledAt: string; actorRole: string };
 export type Refund = { status: string; simulated: boolean; amountPaise: number | null; refundedAt: string };
 export type Preview = { previewId: string; addressId: string; address: DeliveryAddress; items: OrderItem[]; subtotalPaise: number; shippingPaise: number; discountPaise: number; totalPaise: number };
-export type Order = { id: string; orderNumber: string; createdAt: string; status: string; itemCount: number | null; totalPaise: number | null; subtotalPaise: number | null; shippingPaise: number | null; discountPaise: number | null; paymentStatus: string; paymentMethod: string; paymentSimulated: boolean; address: DeliveryAddress | null; items: OrderItem[]; statusHistory: StatusEntry[]; cancellation: Cancellation | null; refund: Refund | null };
+export type Tracking = {
+  provider: string; reference: string; trackingUrl: string; courierContactNumber: string;
+  estimatedDeliveryDate: string; shippedAt: string; deliveredAt: string;
+};
+
+function parseTracking(value: unknown): Tracking | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const data = row(value);
+  const url = text(data.trackingUrl);
+  const number = text(data.courierContactNumber);
+  return {
+    provider: text(data.provider), reference: text(data.reference),
+    trackingUrl: /^https?:\/\//i.test(url) && URL.canParse(url) ? url : "",
+    courierContactNumber: /^\+?\d[\d ()-]*$/.test(number) ? number : "",
+    estimatedDeliveryDate: text(data.estimatedDeliveryDate),
+    shippedAt: text(data.shippedAt), deliveredAt: text(data.deliveredAt),
+  };
+}
+
+export type Order = { tracking: Tracking | null; id: string; orderNumber: string; createdAt: string; status: string; itemCount: number | null; totalPaise: number | null; subtotalPaise: number | null; shippingPaise: number | null; discountPaise: number | null; paymentStatus: string; paymentMethod: string; paymentSimulated: boolean; address: DeliveryAddress | null; items: OrderItem[]; statusHistory: StatusEntry[]; cancellation: Cancellation | null; refund: Refund | null };
 export type OrderPage = { orders: Order[]; page: number; totalPages: number; total: number };
 
 function parseAddress(value: unknown): DeliveryAddress | null {
@@ -62,7 +81,7 @@ export function parseOrder(value: unknown): Order {
   const cancellation = row(order.cancellation);
   const refund = row(order.refund);
   const items = parseItems(order.items);
-  return { id, orderNumber, createdAt: text(order.createdAt ?? order.placedAt ?? order.orderDate), status: text(order.fulfillmentStatus ?? order.status),
+  return { id, orderNumber, tracking: parseTracking(order.tracking), createdAt: text(order.createdAt ?? order.placedAt ?? order.orderDate), status: text(order.fulfillmentStatus ?? order.status),
     itemCount: amount(order.itemCount) ?? (items.length ? items.reduce((total, item) => total + item.quantity, 0) : null),
     totalPaise: amount(order.amountPaise ?? order.totalPaise ?? order.finalTotalPaise ?? order.grandTotalPaise ?? row(order.totals).totalPaise),
     subtotalPaise: amount(order.subtotalPaise), shippingPaise: amount(order.shippingPaise), discountPaise: amount(order.discountPaise),
@@ -110,6 +129,11 @@ export const checkoutService = {
     catch { throw new CheckoutError("The order response could not be confirmed. Check My Orders before retrying.", 0, "UNCONFIRMED", true); }
   },
   listOrders: async (page = 1) => parseOrderPage(await call(`/api/orders?page=${page}&limit=10`, "GET")),
+  getTracking: async (id: string) => {
+    const order = parseOrder(await call(`/api/orders/${encodeURIComponent(id)}/tracking`, "GET"));
+    if (order.id !== id) throw new Error("Unable to confirm tracking for this order.");
+    return order;
+  },
   getOrder: async (id: string) => parseOrder(await call(`/api/orders/${encodeURIComponent(id)}`, "GET")),
 };
 
