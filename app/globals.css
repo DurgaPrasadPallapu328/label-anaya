@@ -337,7 +337,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .hero-content { padding-bottom: clamp(1.25rem, 2.5vw, 3rem); }
 .hero-title, .collection-button { white-space: normal; }
 .category-label { white-space: normal; overflow-wrap: anywhere; }
-.product-grid { gap: clamp(.75rem, 2vw, 1.5rem); }
+.product-grid { gap: clamp(.4rem, 1vw, .75rem); column-gap: clamp(.4rem, 1vw, .75rem); row-gap: clamp(1.25rem, 2vw, 2rem); }
 .product-grid > li { min-width: 0; }
 .wishlist-empty { padding-block: clamp(2rem, 8vh, 4rem); padding-block: clamp(2rem, 8dvh, 4rem); }
 .cart-summary dl > div { flex-wrap: wrap; }

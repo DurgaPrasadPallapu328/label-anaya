@@ -1,5 +1,6 @@
 .product-gallery {
   --gallery-thumbnail-width: clamp(4rem, 8vw + 2rem, 4.75rem);
+  --gallery-fit-height: calc(100dvh - var(--site-header-height) - 5.5rem);
   min-width: 0;
 }
 
@@ -13,8 +14,10 @@
 .product-gallery-main {
   position: relative;
   order: 1;
-  width: 100%;
+  width: min(100%, calc(var(--gallery-fit-height) * 4 / 5));
   min-width: 0;
+  max-height: var(--gallery-fit-height);
+  margin-inline: auto;
   aspect-ratio: 4 / 5;
 }
 

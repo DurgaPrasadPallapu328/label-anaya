@@ -5,9 +5,10 @@ interface ProductPriceProps {
   originalPrice?: number;
   demoDiscount?: boolean;
   variant?: "card" | "details";
+  align?: "center" | "start";
 }
 
-export function ProductPrice({ price, originalPrice, demoDiscount = false, variant = "card" }: ProductPriceProps) {
+export function ProductPrice({ price, originalPrice, demoDiscount = false, variant = "card", align = "center" }: ProductPriceProps) {
   const discounted = originalPrice !== undefined
     && Number.isFinite(originalPrice) && originalPrice > 0 && originalPrice > price;
   const discountPercentage = discounted
@@ -15,8 +16,8 @@ export function ProductPrice({ price, originalPrice, demoDiscount = false, varia
     : null;
 
   return (
-    <p className={`flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 ${variant === "card" ? "mt-auto justify-center pt-2" : "mt-5"}`}>
-      <span className={`whitespace-nowrap font-bold text-olive ${variant === "card" ? "text-base sm:text-xl" : "text-2xl"}`}>
+    <p className={`flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 ${variant === "card" ? `mt-0.5 ${align === "start" ? "justify-start" : "justify-center"}` : "mt-5"}`}>
+      <span className={`whitespace-nowrap ${variant === "card" ? "text-base font-normal text-foreground sm:text-lg" : "text-2xl font-bold text-olive"}`}>
         <span className="sr-only">Selling price: </span>{formatCartMoney(Math.round(price * 100))}
       </span>
       {discounted && (
