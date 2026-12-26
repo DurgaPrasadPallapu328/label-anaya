@@ -4,34 +4,48 @@ import assert from 'node:assert/strict';
 const require = createRequire(import.meta.url);
 require('./helpers/load-typescript.cjs');
 const { handleCommerce } = require('../lib/checkout/proxy.ts');
-const { parsePreview, parseOrder, parseOrders, parseOrderPage, checkoutService, CheckoutError } = require('../lib/checkout/service.ts');
+const { parsePreview, parseOrder, parseOrders, parseOrderPage } = require('../lib/checkout/service.ts');
 const token = 'a'.repeat(64);
 function request(path, method, body) {
   return new Request(`http://localhost:3000/api/${path}`, { method, headers: {
     host: 'localhost:3000', origin: 'http://localhost:3000', cookie: `label-anaya-session=${token}`, 'content-type': 'application/json',
   }, ...(body ? { body: JSON.stringify(body) } : {}) });
 }
-test('preview and order proxy forward only the allowed fields with bearer authentication', async () => {
+const addressId = '550e8400-e29b-41d4-a716-446655440000';
+const previewId = 'b'.repeat(64);
+const gateway = { keyId: 'rzp_test_fixture', orderId: 'order_fixture', amount: 149900, currency: 'INR', mode: 'test' };
+const receipt = { razorpay_order_id: gateway.orderId, razorpay_payment_id: 'pay_fixture', razorpay_signature: 'c'.repeat(64) };
+const paymentPath = 'payments/razorpay/order';
+const verifyPath = 'payments/razorpay/verify';
+
+test('preview and payment proxy forward only the allowed fields with bearer authentication', async () => {
   const sent = [];
-  const fetcher = async (url, init) => { sent.push({ url, init }); return Response.json({ ok: true }); };
-  assert.equal((await handleCommerce(request('checkout/preview', 'POST', { addressId: 'address-1', price: 1 }), 'checkout/preview', fetcher)).status, 200);
-  assert.equal((await handleCommerce(request('orders', 'POST', { addressId: 'address-1', previewId: 'preview-1', paymentMethod: 'dummy_online', total: 1 }), 'orders', fetcher)).status, 200);
-  assert.deepEqual(JSON.parse(sent[0].init.body), { addressId: 'address-1' });
-  assert.deepEqual(JSON.parse(sent[1].init.body), { addressId: 'address-1', previewId: 'preview-1', paymentMethod: 'dummy_online' });
-  assert.equal(sent[1].init.headers.Authorization, `Bearer ${token}`);
-  assert.match(sent[1].url, /\/api\/orders$/);
+  const fetcher = async (url, init) => { sent.push({ url, init }); return Response.json(gateway); };
+  assert.equal((await handleCommerce(request('checkout/preview', 'POST', { addressId, price: 1 }), 'checkout/preview', fetcher)).status, 200);
+  assert.equal((await handleCommerce(request(paymentPath, 'POST', { addressId, previewId, total: 1, paymentMethod:'dummy_online' }), paymentPath, fetcher)).status, 200);
+  assert.deepEqual(JSON.parse(sent[0].init.body), { addressId });
+  assert.deepEqual(JSON.parse(sent[1].init.body), { addressId, previewId });
+  assert.equal(sent[1].init.headers.Authorization, 'Bearer ' + token);
+  assert.ok(sent[1].url.endsWith('/api/' + paymentPath));
 });
-test('commerce proxy rejects missing authentication, wrong payment method and cross origin writes', async () => {
-  const noSession = request('orders', 'GET'); noSession.headers.delete('cookie');
-  assert.equal((await handleCommerce(noSession, 'orders')).status, 401);
-  assert.equal((await handleCommerce(request('orders', 'POST', { addressId: 'a', previewId: 'p', paymentMethod: 'cod' }), 'orders')).status, 400);
-  const foreign = request('orders', 'POST', { addressId: 'a', previewId: 'p', paymentMethod: 'dummy_online' }); foreign.headers.set('origin', 'https://other.test');
-  assert.equal((await handleCommerce(foreign, 'orders')).status, 403);
+test('commerce proxy rejects missing authentication, legacy order writes and cross origin writes', async () => {
+  const noSession = request(paymentPath, 'POST', {}); noSession.headers.delete('cookie');
+  assert.equal((await handleCommerce(noSession, paymentPath)).status, 401);
+  assert.equal((await handleCommerce(request('orders', 'POST', { addressId, previewId, paymentMethod: 'dummy_online' }), 'orders')).status, 405);
+  const foreign = request(verifyPath, 'POST', receipt); foreign.headers.set('origin', 'https://other.test');
+  assert.equal((await handleCommerce(foreign, verifyPath)).status, 403);
+  assert.equal((await handleCommerce(request(paymentPath,'POST',{addressId:'bad',previewId}),paymentPath)).status,400);
 });
-test('commerce proxy preserves online payment unavailable code', async () => {
-  const response = await handleCommerce(request('orders', 'POST', { addressId: 'a', previewId: 'p', paymentMethod: 'dummy_online' }), 'orders', async () => Response.json({ code: 'ONLINE_PAYMENT_UNAVAILABLE', message: 'Unavailable' }, { status: 409 }));
-  assert.equal(response.status, 409);
-  assert.equal((await response.json()).code, 'ONLINE_PAYMENT_UNAVAILABLE');
+test('commerce proxy preserves verification state, HTTP status and only the three callback fields', async () => {
+  for (const [status, payload] of [[202,{state:'awaiting_capture'}],[409,{state:'refund_pending',code:'PAYMENT_REVERSED',error:'Check refund'}],[503,{code:'GATEWAY_UNAVAILABLE',error:'Unavailable'}]]) {
+    const response = await handleCommerce(request(verifyPath, 'POST', {...receipt, amount:1}), verifyPath, async (_,init) => {
+      assert.deepEqual(JSON.parse(init.body),receipt);
+      return Response.json(payload,{status});
+    });
+    assert.equal(response.status,status);
+    assert.deepEqual(await response.json(),payload);
+    assert.equal(response.headers.get('cache-control'),'private, no-store');
+  }
 });
 test('preview and order parsing keep backend amounts, address and status history', () => {
   const address = { id: 'address-1', recipientName: 'Asha', addressLine1: 'Street 1', city: 'Hyderabad', state: 'Telangana', postalCode: '500001' };
@@ -100,22 +114,19 @@ test('orders proxy forwards validated pagination without account filters', async
   const invalid = request('orders?page=2&userId=someone-else', 'GET');
   assert.equal((await handleCommerce(invalid, 'orders', fetcher)).status, 400);
 });
-test('a timed-out order can be retried with the identical request body', async () => {
-  const previous = global.fetch;
+test('a timed-out verification is retried with the identical receipt', async t => {
+  const { verifyWithBackoff } = require('../lib/checkout/razorpay.ts');
   const bodies = [];
-  const body = { addressId: 'address-1', previewId: 'preview-1', paymentMethod: 'dummy_online' };
-  global.fetch = async (_url, init) => {
+  t.mock.method(globalThis,'fetch',async (url,init) => {
+    assert.equal(url,'/api/' + verifyPath);
     bodies.push(init.body);
     if (bodies.length === 1) throw new Error('timeout');
-    return Response.json({ id: 'order-1', orderNumber: 'LA-101', status: 'PROCESSING' });
-  };
-  try {
-    await assert.rejects(() => checkoutService.placeOrder(body), cause => cause instanceof CheckoutError && cause.uncertain);
-    assert.equal((await checkoutService.placeOrder(body)).id, 'order-1');
-    assert.equal(bodies[0], bodies[1]);
-  } finally { global.fetch = previous; }
+    return Response.json({ state:'awaiting_capture' },{status:202});
+  });
+  assert.equal(await verifyWithBackoff(receipt,new AbortController().signal,[0,0]),null);
+  assert.equal(bodies.length,3);
+  assert.equal(new Set(bodies).size,1);
 });
-
 test('tracking displays courier-only actions, real milestones and conditional delivery information', () => {
   const { createElement } = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');

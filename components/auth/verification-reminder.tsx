@@ -36,8 +36,9 @@ export function VerificationReminder({ checkout, required, onVerified, link }: P
   const active = remaining > 0 && attempts < 5;
 
   useEffect(() => {
-    if (required) inline.current?.focus();
-  }, [required]);
+    if (required && !checkout) dialog.current?.showModal();
+    else if (required) inline.current?.focus();
+  }, [required, checkout]);
   useEffect(() => {
     if (!ticking) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
