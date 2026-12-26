@@ -32,8 +32,7 @@ export function CartClient() {
       <CartView
         items={items}
         itemCount={itemCount} subtotalPaise={subtotalPaise} pending={pending}
-        onCheckout={() => navigateWithBrandLoader(!user ? "/login?returnTo=%2Fcheckout" : user.emailVerified ? "/checkout" : "/account")}
-        checkoutMessage={user && !user.emailVerified ? "Verify your email in My Account before checkout." : undefined}
+        onCheckout={() => navigateWithBrandLoader(!user ? "/login?returnTo=%2Fcheckout" : "/checkout")}
         onClear={() => { if (window.confirm("Clear your entire cart?")) void cartActions.clearCart().catch(() => {}); }}
         onQuantityChange={(id, quantity) => { void cartActions.updateQuantity(id, quantity).catch(() => {}); }}
         onRemove={(id, trigger) => {

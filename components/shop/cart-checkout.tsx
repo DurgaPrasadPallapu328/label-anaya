@@ -1,4 +1,6 @@
 "use client";
+
+import { VerificationReminder } from "@/components/auth/verification-reminder";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -39,6 +41,8 @@ export function CartCheckout() {
   const [addresses, setAddresses] = useState<Address[] | null>(null);
   const [addressOwner, setAddressOwner] = useState("");
   const [addressId, setAddressId] = useState("");
+  const [justVerified, setJustVerified] = useState(false);
+  const [verificationRequired, setVerificationRequired] = useState(false);
   const [step, setStep] = useState<"address" | "preview">("address");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewSignature, setPreviewSignature] = useState("");
@@ -52,10 +56,9 @@ export function CartCheckout() {
 
   useEffect(() => {
     if (status === "guest") router.replace("/login?returnTo=%2Fcheckout");
-    else if (status === "authenticated" && !user?.emailVerified) router.replace("/account");
-  }, [status, user?.emailVerified, router]);
+  }, [status, router]);
   useEffect(() => {
-    if (status !== "authenticated" || !user?.emailVerified) return;
+    if (status !== "authenticated" || !userId) return;
     let cancelled = false;
     void Promise.all([listAddresses(), cartActions.fetchCart()]).then(([result]) => {
       if (cancelled) return;
@@ -66,7 +69,7 @@ export function CartCheckout() {
       rememberCheckoutAddress(nextId);
     }).catch(cause => { if (!cancelled) setError(cause instanceof Error ? cause.message : "Unable to load checkout. Please try again."); });
     return () => { cancelled = true; };
-  }, [status, userId, user?.emailVerified]);
+  }, [status, userId]);
   useEffect(() => {
     generation.current++;
   }, [addressId, cartSignature]);
@@ -101,7 +104,15 @@ export function CartCheckout() {
       const result = await checkoutService.preview(addressId);
       if (generation.current === version) { setPreview(result); setPreviewSignature(cartSignature); }
     } catch (cause) {
-      if (generation.current === version) { setError(cause instanceof Error ? cause.message : "Unable to preview checkout."); if (cause instanceof CheckoutError && cause.status === 409) void cartActions.fetchCart().catch(() => {}); }
+      if (generation.current !== version) return;
+      if (cause instanceof CheckoutError && (cause.code === "EMAIL_NOT_VERIFIED" ||
+        /verify your email before placing an order/i.test(cause.message))) {
+        setVerificationRequired(true);
+        setJustVerified(false);
+        return;
+      }
+      setError(cause instanceof Error ? cause.message : "Unable to preview checkout.");
+      if (cause instanceof CheckoutError && cause.status === 409) void cartActions.fetchCart().catch(() => {});
     } finally { if (generation.current === version) setBusy(false); }
   }
 
@@ -109,7 +120,9 @@ export function CartCheckout() {
     if (!addressId || !validCart) return;
     rememberCheckoutAddress(addressId);
     setStep("preview");
-    void loadPreview();
+    setError("");
+    setJustVerified(false);
+    if (user?.emailVerified) void loadPreview();
   }
 
   function goBack() {
@@ -128,7 +141,10 @@ export function CartCheckout() {
       void cartActions.fetchCart().catch(() => {});
       router.replace(`/account/orders/${encodeURIComponent(order.id)}?placed=1`);
     } catch (cause) {
-      if (cause instanceof CheckoutError && cause.uncertain) {
+      if (cause instanceof CheckoutError && cause.status === 403 && cause.code === "EMAIL_NOT_VERIFIED") {
+        setJustVerified(false);
+        setVerificationRequired(true);
+      } else if (cause instanceof CheckoutError && cause.uncertain) {
         setUncertainRequest(request);
         setError("We could not confirm whether your order was placed. Check My Orders, or retry with the same request.");
       } else if (cause instanceof CheckoutError && cause.code === "ONLINE_PAYMENT_UNAVAILABLE") { setError(cause.message); } else if (cause instanceof CheckoutError && cause.status === 409) {
@@ -140,10 +156,20 @@ export function CartCheckout() {
   }
 
   if (status === "error") return <p role="alert">Unable to check your account. Please try again.</p>;
-  if (status === "loading" || status !== "authenticated" || !user?.emailVerified) return <BrandLoader />;
+  if (status === "loading" || status !== "authenticated" || !user) return <BrandLoader />;
   if (cart.accountId !== user.id || !cart.hydrated) return <BrandLoader />;
   const visibleAddresses = addressOwner === user.id ? addresses : null;
   const currentPreview = preview && previewSignature === cartSignature && preview.addressId === addressId ? preview : null;
+  const selected = visibleAddresses?.find(address => address.id === addressId);
+  // The preview API can require verification. Only its response can authorize submission.
+  const review = currentPreview ?? {
+    items: cart.items.map(({ id, product, quantity }) => ({
+      id, name: product.name, size: product.size, imageUrl: product.imageUrl ?? null, quantity,
+      unitPricePaise: product.unitPriceMinor, lineTotalPaise: product.unitPriceMinor * quantity,
+    })),
+    subtotalPaise: cart.subtotalPaise,
+  };
+  const needsVerification = !user.emailVerified || verificationRequired;
   const addHref = `/account/addresses/new?returnTo=${checkoutReturn}`;
   const loadingCheckout = !error && (visibleAddresses === null || cart.pending && !cart.items.length);
 
@@ -170,18 +196,21 @@ export function CartCheckout() {
       </section>
       <button type="button" disabled={!addressId || !visibleAddresses?.length || busy} onClick={goToPreview} className="min-h-12 rounded-md bg-olive px-6 text-white disabled:opacity-50">Next</button>
     </> : <>
-      {!currentPreview && !error && <BrandLoader />}
-      {!currentPreview && error && <button type="button" disabled={!addressId || busy} onClick={() => void loadPreview()} className="mb-5 min-h-12 rounded-md bg-olive px-6 text-white disabled:opacity-50">{busy ? "Preparing preview…" : "Try again"}</button>}
-      {currentPreview && <><section className="rounded-xl bg-peach p-5"><h2 className="mb-3 text-xl text-olive">Order preview</h2><ul className="space-y-4">{currentPreview.items.map(item => <li key={item.id} className="flex gap-4 border-t border-olive/20 pt-4 first:border-t-0 first:pt-0"><div className="w-24 shrink-0"><CartProductImage imageUrl={item.imageUrl} name={item.name} /></div><div><strong>{item.name}</strong>{item.size && <p>Size: {item.size}</p>}<p>Quantity: {item.quantity}</p>{item.unitPricePaise !== null && <p>Unit price: {formatCartMoney(item.unitPricePaise)}</p>}{item.lineTotalPaise !== null && <p>Line total: {formatCartMoney(item.lineTotalPaise)}</p>}</div></li>)}</ul><dl className="mt-5 space-y-2 border-t border-olive/20 pt-4"><div className="flex justify-between"><dt>Subtotal</dt><dd>{formatCartMoney(currentPreview.subtotalPaise)}</dd></div><div className="flex justify-between"><dt>Shipping</dt><dd>{formatCartMoney(currentPreview.shippingPaise)}</dd></div><div className="flex justify-between"><dt>Discount</dt><dd>-{formatCartMoney(currentPreview.discountPaise)}</dd></div><div className="flex justify-between text-xl font-semibold"><dt>Final total</dt><dd>{formatCartMoney(currentPreview.totalPaise)}</dd></div></dl></section>
-      <section className="mt-6 rounded-xl bg-peach p-5"><h2 className="mb-3 text-xl text-olive">Deliver to</h2>{addressText(currentPreview.address)}</section>
+      {!currentPreview && !needsVerification && !busy && <button type="button" disabled={!addressId || busy} onClick={() => void loadPreview()} className="mb-5 min-h-12 rounded-md bg-olive px-6 text-white disabled:opacity-50">{busy ? "Preparing preview…" : "Try again"}</button>}
+      <section className="rounded-xl bg-peach p-5"><h2 className="mb-3 text-xl text-olive">Order preview</h2><ul className="space-y-4">{review.items.map(item => <li key={item.id} className="flex gap-4 border-t border-olive/20 pt-4 first:border-t-0 first:pt-0"><div className="w-24 shrink-0"><CartProductImage imageUrl={item.imageUrl} name={item.name} /></div><div><strong>{item.name}</strong>{item.size && <p>Size: {item.size}</p>}<p>Quantity: {item.quantity}</p>{item.unitPricePaise !== null && <p>Unit price: {formatCartMoney(item.unitPricePaise)}</p>}{item.lineTotalPaise !== null && <p>Line total: {formatCartMoney(item.lineTotalPaise)}</p>}</div></li>)}</ul><dl className="mt-5 space-y-2 border-t border-olive/20 pt-4"><div className="flex justify-between"><dt>Subtotal</dt><dd>{formatCartMoney(review.subtotalPaise)}</dd></div>{currentPreview ? <><div className="flex justify-between"><dt>Shipping</dt><dd>{formatCartMoney(currentPreview.shippingPaise)}</dd></div><div className="flex justify-between"><dt>Discount</dt><dd>-{formatCartMoney(currentPreview.discountPaise)}</dd></div><div className="flex justify-between text-xl font-semibold"><dt>Final total</dt><dd>{formatCartMoney(currentPreview.totalPaise)}</dd></div></> : <div><dt className="sr-only">Final total</dt><dd>{needsVerification ? "Shipping, discounts and final total will be confirmed after email verification." : busy ? "Confirming final total..." : "Refresh the preview to confirm your total."}</dd></div>}</dl></section>
+      <section className="mt-6 rounded-xl bg-peach p-5"><h2 className="mb-3 text-xl text-olive">Deliver to</h2>{currentPreview ? addressText(currentPreview.address) : selected && <SavedAddress address={selected} />}</section>
+      {needsVerification ? <VerificationReminder key={user.id} checkout required={verificationRequired} onVerified={() => {
+        setVerificationRequired(false);
+        setJustVerified(true);
+        void loadPreview();
+      }} /> : justVerified && <p role="status" className="mt-6 rounded-xl bg-peach p-5 text-green-800">Your email has been verified. You can proceed to checkout.</p>}
       <section className="my-6 rounded-xl bg-cream p-5"><h2 className="text-xl text-olive">Test Payment</h2><p>No actual payment will be collected.</p>
         <div className="mt-4 flex flex-wrap gap-3">
           <button type="button" disabled={busy} onClick={goBack} className="min-h-12 rounded-md border border-olive/40 px-6 text-olive disabled:opacity-50">Back</button>
-          <button type="button" disabled={busy || !validCart || !!uncertainRequest} onClick={() => void submitOrder({ addressId: currentPreview.addressId, previewId: currentPreview.previewId, paymentMethod: "dummy_online" })} className="min-h-12 rounded-md bg-olive px-6 text-white disabled:opacity-50">{busy ? "Placing order…" : "Place Order"}</button>
+          <button type="button" disabled={!currentPreview || busy || !validCart || !!uncertainRequest || !user.emailVerified || verificationRequired} onClick={() => currentPreview && void submitOrder({ addressId: currentPreview.addressId, previewId: currentPreview.previewId, paymentMethod: "dummy_online" })} className="min-h-12 rounded-md bg-olive px-6 text-white disabled:opacity-50">{busy && currentPreview ? "Placing order…" : "Place Order"}</button>
         </div>
-      </section></>}
-      {!currentPreview && <button type="button" disabled={busy} onClick={goBack} className="min-h-12 rounded-md border border-olive/40 px-6 text-olive disabled:opacity-50">Back</button>}
-      {uncertainRequest && <div className="space-x-4"><button type="button" disabled={busy} onClick={() => void submitOrder(uncertainRequest)} className="min-h-12 rounded-md bg-olive px-6 text-white disabled:opacity-50">Retry same order request</button><Link href="/account/orders" className="underline">Check My Orders</Link></div>}
+      </section>
+      {uncertainRequest && <div className="space-x-4"><button type="button" disabled={busy || !user.emailVerified || verificationRequired} onClick={() => void submitOrder(uncertainRequest)} className="min-h-12 rounded-md bg-olive px-6 text-white disabled:opacity-50">Retry same order request</button><Link href="/account/orders" className="underline">Check My Orders</Link></div>}
     </>}
   </section>;
 }
