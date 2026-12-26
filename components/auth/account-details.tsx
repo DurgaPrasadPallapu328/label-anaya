@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useSession } from "./session-provider";
-import { LogoutButton } from "./logout-button";
 import { VerificationReminder } from "./verification-reminder";
 
 export function AccountDetails() {
@@ -14,5 +13,5 @@ export function AccountDetails() {
     <div><dt>Email</dt><dd>{user.email}</dd></div>
     <div><dt>Phone</dt><dd>{user.phone || "Not provided"}</dd></div>
     <div><dt>Email verification</dt><dd>{user.emailVerified ? "Verified" : "Not yet verified"}</dd></div>
-  </dl><div className="auth-account-actions"><Link href="/account/profile" className="auth-text-link">Edit profile</Link><Link href="/account/addresses" className="auth-text-link">Addresses</Link><Link href="/account/orders" className="auth-text-link">My Orders</Link><Link href="/account/change-password" className="auth-text-link">Change Password</Link><LogoutButton /></div></>;
+  </dl><div className="auth-account-actions auth-account-actions-split"><Link href="/account/profile" className="auth-text-link">Edit profile</Link><Link href="/account/change-password" className="auth-text-link">Change Password</Link></div></>;
 }

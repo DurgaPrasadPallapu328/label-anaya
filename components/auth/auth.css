@@ -32,6 +32,7 @@
 .auth-account-details dt { color: #6d604f; font-size: .9rem; }
 .auth-account-details dd { margin-top: .2rem; font-size: 1.1rem; }
 .auth-account-actions { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1.5rem; align-items: center; }
+.auth-account-actions-split { flex-wrap: nowrap; justify-content: space-between; }
 .auth-field select { display: block; min-width: 0; width: 100%; min-height: 3rem; border: .0625rem solid #454f2073; border-radius: .3rem; padding: .7rem .8rem; background: #fcf5ed; font-family: Arial, Helvetica, sans-serif; font-size: 1rem; }
 .auth-address-list { display: grid; gap: 1rem; margin: 1.5rem 0 0; padding: 0; list-style: none; }
 .auth-address-card { border: .0625rem solid #454f2026; border-radius: .5rem; padding: 1rem; background: #fcf5ed; }
