@@ -6,6 +6,7 @@ import { useSession } from "@/components/auth/session-provider";
 import { CartProductImage } from "@/components/cart/cart-product-image";
 import { formatCartMoney } from "@/lib/cart/domain";
 import { checkoutService, type Order } from "@/lib/checkout/service";
+import { OrderTracking, TrackOrder } from "./order-tracking";
 import "./order-history.css";
 
 function date(value: string) {
@@ -67,7 +68,11 @@ function OrdersListContent({ userId, status }: { userId?: string; status: "loadi
       <div className="order-card-heading"><div><p className="order-muted">Order number</p><h2>{order.orderNumber}</h2><p className="order-muted">Placed {date(order.createdAt)}</p></div><Status value={order.status || "Status unavailable"} /></div>
       <dl className="order-card-facts"><div><dt>Items</dt><dd>{order.itemCount ?? "View details"}</dd></div><div><dt>Payment</dt><dd>{order.paymentStatus || "View details"}</dd></div><div><dt>Total</dt><dd>{order.totalPaise !== null ? formatCartMoney(order.totalPaise) : "View details"}</dd></div></dl>
       {order.status.toLowerCase() === "cancelled" && userId && <CancellationReason key={`${order.id}-${reload}`} id={order.id} userId={userId} />}
+      <div className="flex flex-wrap items-center gap-4">
       <Link href={`/account/orders/${encodeURIComponent(order.id)}`} className="order-card-link">{order.status.toLowerCase() === "cancelled" ? "View cancellation reason" : "View order details"} <span aria-hidden="true">&rarr;</span></Link>
+      {order.tracking && order.status !== "Cancelled" ? <TrackOrder order={order} /> :
+        ["Processing", "Confirmed", "Packed"].includes(order.status) && <span className="order-muted">Tracking will be available once shipped.</span>}
+      </div>
     </li>)}</ul>}
     {visible && visible.page < visible.totalPages && <button type="button" className="order-load-more" disabled={page > visible.page} onClick={() => setPage(value => value + 1)}>{page > visible.page ? "Loading more..." : "Load more orders"}</button>}
   </section>;
@@ -88,7 +93,10 @@ export function OrderDetail({ id, placed }: { id: string; placed: boolean }) {
   const order = result && result.owner === userId && result.id === id ? result.order : null;
   if (status !== "authenticated") return <p role="status" className="order-muted">Checking your account...</p>;
   return <section className="order-detail" aria-labelledby="order-title">
-    <Link href="/account/orders" className="order-back">&larr; Back to My Orders</Link>
+    <div className="order-detail-top">
+      <Link href="/account/orders" className="order-back">&larr; Back to My Orders</Link>
+      <Link href="/shop" className="order-back">Continue Shopping</Link>
+    </div>
     {error && <p role="alert" className="order-error">{error} <button type="button" onClick={() => setReload(value => value + 1)}>Try again</button></p>}
     {!order && !error && <LoadingOrders />}
     {order && <>
@@ -98,11 +106,13 @@ export function OrderDetail({ id, placed }: { id: string; placed: boolean }) {
         <section className="order-panel" aria-labelledby="order-products-title"><div className="order-panel-heading"><h2 id="order-products-title">Products</h2>{order.itemCount !== null && <span>{order.itemCount} {order.itemCount === 1 ? "item" : "items"}</span>}</div>
           {order.items.length ? <ul className="order-products">{order.items.map(item => <li key={item.id} className="order-product"><div className="order-product-image"><CartProductImage imageUrl={item.imageUrl} name={item.name} /></div><div className="order-product-content"><h3>{item.name}</h3>{item.sku && <p className="order-muted">SKU: {item.sku}</p>}<dl className="order-product-facts"><div><dt>Size</dt><dd>{item.size || "One size"}</dd></div><div><dt>Quantity</dt><dd>{item.quantity}</dd></div>{item.unitPricePaise !== null && <div><dt>Unit price</dt><dd>{formatCartMoney(item.unitPricePaise)}</dd></div>}</dl>{item.lineTotalPaise !== null && <p className="order-line-total">Line total <strong>{formatCartMoney(item.lineTotalPaise)}</strong></p>}</div></li>)}</ul> : <p className="order-muted">Product details are unavailable for this order.</p>}
         </section>
+        {order.status.toLowerCase() !== "cancelled" ? <OrderTracking order={order} /> : (
         <section className="order-panel" aria-labelledby="order-history-title"><h2 id="order-history-title">Status history</h2>{order.statusHistory.length ? <ol className="order-timeline">{order.statusHistory.map((entry, index) => <li key={`${entry.status}-${entry.at}-${index}`}><strong>{entry.status.replaceAll("_", " ")}</strong>{entry.at && <time dateTime={entry.at}>{date(entry.at)}</time>}
             {entry.status.toLowerCase() === "cancelled" && <p className="break-words text-[#6e3028]">
               <strong>Reason:</strong> {order.cancellation?.reason || "Please contact support for the cancellation reason."}
             </p>}
           </li>)}</ol> : <p className="order-muted">Current status: {order.status}</p>}</section>
+        )}
       </div><aside className="order-detail-side">
         <section className="order-panel" aria-labelledby="order-total-title"><h2 id="order-total-title">Order summary</h2><dl className="order-totals">{order.subtotalPaise !== null && <div><dt>Subtotal</dt><dd>{formatCartMoney(order.subtotalPaise)}</dd></div>}{order.shippingPaise !== null && <div><dt>Shipping</dt><dd>{order.shippingPaise === 0 ? "Free" : formatCartMoney(order.shippingPaise)}</dd></div>}{order.discountPaise !== null && <div><dt>Discount</dt><dd>{order.discountPaise ? `-${formatCartMoney(order.discountPaise)}` : formatCartMoney(0)}</dd></div>}{order.totalPaise !== null && <div className="order-grand-total"><dt>Total</dt><dd>{formatCartMoney(order.totalPaise)}</dd></div>}</dl></section>
         <section className="order-panel" aria-labelledby="order-address-title"><h2 id="order-address-title">Delivery address</h2><Address order={order} /></section>

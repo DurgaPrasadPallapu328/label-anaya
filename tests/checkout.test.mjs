@@ -115,3 +115,41 @@ test('a timed-out order can be retried with the identical request body', async (
     assert.equal(bodies[0], bodies[1]);
   } finally { global.fetch = previous; }
 });
+
+test('tracking displays courier-only actions, real milestones and conditional delivery information', () => {
+  const { createElement } = require('react');
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const { OrderTracking } = require('../components/shop/order-tracking.tsx');
+  const base = { id: 'order-1', orderNumber: 'LA-1', fulfillmentStatus: 'Shipped',
+    deliveryAddress: { phone: '+919999999999' }, customerSnapshot: { phone: '+919999999999' },
+    fulfillmentEvents: [{ status: 'Confirmed', createdAt: '2026-12-25T11:00:00Z' }] };
+  const render = (tracking, fulfillmentStatus = 'Shipped') => renderToStaticMarkup(createElement(OrderTracking, {
+    order: parseOrder({ order: { ...base, tracking, fulfillmentStatus } }),
+  }));
+  const tracking = { provider: 'Carrier', reference: '001234', trackingUrl: 'https://carrier.example/001234',
+    courierContactNumber: '+918888888888', estimatedDeliveryDate: '2026-12-30', shippedAt: '2026-12-26T11:00:00Z' };
+  const html = render(tracking);
+  assert.match(html, />Track on Courier Website<\/a>/);
+  for (const value of ['Carrier', '001234', tracking.trackingUrl, 'noopener noreferrer', 'target="_blank"',
+    'tel:+918888888888', '2026-12-25T11:00:00Z', '2026-12-30', 'aria-current="step"', 'Out For Delivery']) assert.ok(html.includes(value), value);
+  assert.doesNotMatch(render({ trackingUrl: 'javascript:alert(1)' }), /Track on Courier Website|tel:|9999999999|Estimated delivery/);
+  assert.match(render(null, 'Processing'), /once your order ships/);
+  assert.doesNotMatch(render(tracking, 'Cancelled'), /Track on Courier Website|Call Courier|Order progress/);
+  assert.match(render({ ...tracking, deliveredAt: '2026-12-28' }, 'Delivered'), /Delivered Successfully/);
+  assert.equal(parseOrders({ orders: [{ ...base, tracking }] })[0].tracking.reference, '001234');
+});
+
+test('tracking route validates UUIDs and forwards authenticated requests to the order tracking API', async () => {
+  const { GET } = require('../app/api/orders/[id]/tracking/route.ts');
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  const path = 'orders/' + id + '/tracking';
+  const req = request(path, 'GET');
+  assert.equal((await GET(req, { params: Promise.resolve({ id: 'invalid' }) })).status, 400);
+  assert.equal((await GET(new Request(req.url), { params: Promise.resolve({ id }) })).status, 401);
+  const response = await handleCommerce(req, path, async (url, init) => {
+    assert.ok(url.endsWith('/' + path));
+    assert.equal(init.headers.Authorization, 'Bearer ' + token);
+    return Response.json({ order: { id, orderNumber: 'LA-1', tracking: null } });
+  });
+  assert.equal(response.status, 200);
+});

@@ -1,5 +1,7 @@
 "use client";
 
+import { VerificationReminder } from "@/components/auth/verification-reminder";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -60,6 +62,7 @@ export function ProfileForm() {
 
   return <>
     {notice && <p className="auth-notice" role="status">{notice}</p>}
+    <VerificationReminder key={user.id} />
     <form noValidate onSubmit={submit} className="auth-form" aria-label="Edit profile" aria-busy={busy}>
       <fieldset disabled={busy} className="auth-fields">
         {fields.map(field => <FormField key={field.name} field={field} error={errors[field.name]} value={values[field.name as keyof typeof values]} onChange={event => setValues(current => ({ ...current, [field.name]: event.target.value }))} />)}

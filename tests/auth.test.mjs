@@ -189,3 +189,35 @@ test('rate limits and reset errors do not reveal upstream details or clear a ses
     else assert.equal(body.code, code);
   }
 });
+
+test('email OTP routes require a session, strip extra fields and preserve leading zeros', async () => {
+  for (const [action, body, payload] of [
+    ['send-verification-otp', {}, { verification: 'otp_sent', expiresIn: 300, resendAfter: 60 }],
+    ['send-verification-otp', {}, { verification: 'already_verified', emailVerified: true }],
+    ['verify-email-otp', { otp: '001234' }, { emailVerified: true }],
+  ]) {
+    assert.equal((await call(request(action, body, { cookie: '' }), action, () => assert.fail())).status, 401);
+    const response = await call(request(action, { ...body, email: user.email }), action, async (url, init) => {
+      assert.ok(url.endsWith('/' + action));
+      assert.equal(init.headers.Authorization, 'Bearer ' + token);
+      assert.deepEqual(JSON.parse(init.body), body);
+      return Response.json({ ...payload, token });
+    });
+    assert.deepEqual(await response.json(), payload);
+  }
+  for (const otp of [123456, '00001', '12345a']) {
+    assert.equal((await call(request('verify-email-otp', { otp }), 'verify-email-otp', () => assert.fail())).status, 400);
+  }
+});
+
+test('email OTP errors preserve cooldown and clear expired sessions', async () => {
+  for (const [status, code] of [[400, 'INVALID_OTP'], [429, 'OTP_RESEND_COOLDOWN'], [429, 'RATE_LIMIT_EXCEEDED'], [503, 'EMAIL_SERVICE_UNAVAILABLE'], [401, 'UNAUTHORIZED']]) {
+    const action = status === 400 ? 'verify-email-otp' : 'send-verification-otp';
+    const response = await call(request(action, { otp: '123456' }), action, async () =>
+      Response.json({ code }, { status, headers: { 'Retry-After': '23' } }));
+    assert.equal(response.status, status);
+    if (status === 401) assert.match(response.headers.get('set-cookie'), /Max-Age=0/);
+    else assert.equal((await response.json()).code, code);
+    if (status === 429) assert.equal(response.headers.get('retry-after'), '23');
+  }
+});

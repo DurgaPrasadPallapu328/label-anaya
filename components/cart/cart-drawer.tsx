@@ -91,8 +91,8 @@ export function CartDrawer() {
             <div><dt>Shipping</dt><dd className={styles.note}>At checkout</dd></div>
             <div className={styles.total}><dt>Estimated Total</dt><dd><strong>{formatCartMoney(subtotal)}</strong></dd></div>
           </dl>
-          <button type="button" disabled={pending || items.some(item => item.needsAttention || item.quantity > getCartQuantityLimit(item.product))} onClick={() => { panel.current?.close(); navigateWithBrandLoader(!user ? "/login?returnTo=%2Fcheckout" : user.emailVerified ? "/checkout" : "/account"); }} className={styles.primary} aria-describedby={`${titleId}-checkout`}><Icon name="bag" />Proceed to Checkout</button>
-          <p id={`${titleId}-checkout`} className={styles.note}>{user && !user.emailVerified ? "Verify your email in My Account before checkout." : "Prices and availability will be confirmed at checkout."}</p>
+          <button type="button" disabled={pending || items.some(item => item.needsAttention || item.quantity > getCartQuantityLimit(item.product))} onClick={() => { panel.current?.close(); navigateWithBrandLoader(!user ? "/login?returnTo=%2Fcheckout" : "/checkout"); }} className={styles.primary} aria-describedby={`${titleId}-checkout`}><Icon name="bag" />Proceed to Checkout</button>
+          <p id={`${titleId}-checkout`} className={styles.note}>Prices and availability will be confirmed at checkout.</p>
         </footer>}
       </div>
     </dialog>

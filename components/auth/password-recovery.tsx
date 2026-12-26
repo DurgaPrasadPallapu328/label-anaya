@@ -221,12 +221,13 @@ export function PasswordRecovery() {
         </fieldset>
         {notice && <p role="status">{notice}</p>}
         {(error || retry > 0) && <p role="alert" className="auth-error">{retry ? "Too many requests. Try again in " + clock(retry) : error}</p>}
+        {step === "email" && <nav className="auth-links" aria-label="Account options"><Link href="/login">Back to Login</Link></nav>}
         <button className="auth-button" type="submit" disabled={busy || !!retry || (step === "otp" && !expires)}>{busy ? "Please wait..." : buttons[step]}</button>
         {step === "otp" && <button type="submit" id="resend-otp" className="auth-text-link" disabled={busy || !!resend}>
           {resend ? "Resend OTP in " + clock(resend) : "Resend OTP"}
         </button>}
       </form>}
-      <nav className="auth-links"><Link href="/login">Back to Login</Link></nav>
+      {step !== "email" && <nav className="auth-links"><Link href="/login">Back to Login</Link></nav>}
     </>}
   </AuthShell>;
 }
