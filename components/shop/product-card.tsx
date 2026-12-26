@@ -6,10 +6,6 @@ import { WishlistHeart } from "./wishlist-controls";
 import { productIsUnavailable, type Product } from "@/lib/products";
 import { ProductPrice } from "./product-price";
 
-function availabilityLabel(product: Product) {
-  return product.availability === "made_to_order" ? "Made to order" : "In stock";
-}
-
 export function ProductCard({ product }: { product: Product }) {
   const unavailable = productIsUnavailable(product);
   const media = (
@@ -32,7 +28,6 @@ export function ProductCard({ product }: { product: Product }) {
   const details = (
     <div className="flex flex-col pt-2 text-left">
       <h2 className={`line-clamp-2 break-words text-base leading-snug text-foreground sm:text-lg ${unavailable ? "" : "group-hover:text-olive"}`}>{product.name}</h2>
-      {!unavailable && <p className="mt-0.5 text-sm leading-snug text-muted">{availabilityLabel(product)}</p>}
       <ProductPrice price={product.price} originalPrice={product.originalPrice} demoDiscount={product.demoDiscount} align="start" />
     </div>
   );

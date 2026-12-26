@@ -17,7 +17,9 @@
 .order-card-link, .order-back { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--color-olive); font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
 .order-card-link { gap: .5rem; }
 .order-card-cancellation { margin-top: .2rem; padding: .8rem 1rem; border-left: 3px solid #9a3e31; border-radius: .3rem; background: #fbece7; color: #6e3028; line-height: 1.4; }
-.order-back { margin-bottom: 1.15rem; }
+.order-detail-top { display: flex; align-items: center; justify-content: space-between; gap: .75rem 1rem; margin-bottom: 1.15rem; }
+.order-detail-top .order-back { margin-bottom: 0; }
+.order-detail-top .order-back:last-child { margin-left: auto; text-align: right; }
 .order-empty { padding: 3rem 1.5rem; text-align: center; }
 .order-empty h2 { color: var(--color-olive); font-size: 1.5rem; }
 .order-empty p { margin: .5rem 0 1.2rem; color: var(--color-muted); }

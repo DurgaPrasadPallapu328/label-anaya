@@ -88,7 +88,10 @@ export function OrderDetail({ id, placed }: { id: string; placed: boolean }) {
   const order = result && result.owner === userId && result.id === id ? result.order : null;
   if (status !== "authenticated") return <p role="status" className="order-muted">Checking your account...</p>;
   return <section className="order-detail" aria-labelledby="order-title">
-    <Link href="/account/orders" className="order-back">&larr; Back to My Orders</Link>
+    <div className="order-detail-top">
+      <Link href="/account/orders" className="order-back">&larr; Back to My Orders</Link>
+      <Link href="/shop" className="order-back">Continue Shopping</Link>
+    </div>
     {error && <p role="alert" className="order-error">{error} <button type="button" onClick={() => setReload(value => value + 1)}>Try again</button></p>}
     {!order && !error && <LoadingOrders />}
     {order && <>
