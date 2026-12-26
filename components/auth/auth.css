@@ -59,7 +59,7 @@
   .auth-split-brand { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; height: 100dvh; padding: clamp(1.5rem, 4vw, 3.5rem); background: #f8f1e8; }
   .auth-split-copy { position: absolute; left: 50%; top: 50%; width: min(100% - 4rem, 28rem); transform: translate(-50%, -50%); text-align: center; }
   .auth-split-text { margin-inline: auto; }
-  .auth-split-panel { display: flex; justify-content: center; height: 100dvh; overflow-y: auto; padding: clamp(1.5rem, 4vw, 3.5rem); background: #fff; }
+  .auth-split-panel { display: flex; justify-content: center; height: 100dvh; overflow-y: auto; padding: clamp(1.5rem, 4vw, 3.5rem); padding-bottom: max(clamp(1.5rem, 4vw, 3.5rem), calc(9rem + env(safe-area-inset-bottom))); background: #fff; }
   .auth-page-split .auth-card { width: min(100%, 26rem); margin-block: auto; border: 0; border-radius: 0; padding: 0; background: transparent; }
   .auth-page-split .auth-card h1 { color: #241309; }
   #main-content.auth-page.auth-page-split {
@@ -70,16 +70,11 @@
   }
 }
 
-/* A fixed support stack covers input edges and recovery actions on narrow or
-   zoomed auth screens. Keep both links below the form, without changing their
-   artwork, order, destinations, animation or other storefront routes. */
+/* Keep the shared support stack fixed at the bottom-right on auth pages.
+   Extra bottom space lets long forms scroll clear of those controls. */
 @media (width < 48rem) {
-  body:has(.auth-page) .floating-social-contact {
-    position: static;
-    width: max-content;
-    max-width: calc(100% - 2rem);
-    margin-inline: auto max(1rem, env(safe-area-inset-right));
-    margin-bottom: max(1rem, env(safe-area-inset-bottom));
+  #main-content.auth-page {
+    padding-bottom: calc(9.5rem + env(safe-area-inset-bottom));
   }
 }
 

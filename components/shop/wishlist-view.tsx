@@ -96,8 +96,8 @@ function SavedCard({ product }: { product: Product }) {
     {!!sizes.length && <fieldset disabled={adding || !available} className="mb-3">
       <legend className="sr-only">Size for {product.name}</legend>
       <div className="flex flex-wrap justify-center gap-1">{sizes.map(s => <button key={s.variantId} type="button"
-        disabled={!s.enabled} aria-pressed={size === s.size} onClick={() => { setSize(s.size); setMessage(""); }}
-        className="min-h-10 min-w-10 rounded-md border border-olive/40 px-1 aria-pressed:bg-olive aria-pressed:text-white disabled:line-through disabled:opacity-40">{s.size}</button>)}</div>
+        disabled={!s.enabled} aria-pressed={size === s.size} aria-label={s.enabled ? s.size : `${s.size}, out of stock`} onClick={() => { setSize(s.size); setMessage(""); }}
+        className={`min-h-10 min-w-10 rounded-md border border-olive/40 px-1 aria-pressed:bg-olive aria-pressed:text-white ${s.enabled ? "" : "size-option-unavailable"}`}>{s.size}</button>)}</div>
     </fieldset>}
     {message && <p role="alert" className="text-sm text-red-800">{message}</p>}
     <button className="mt-auto min-h-12 rounded-md bg-olive text-white disabled:opacity-50"

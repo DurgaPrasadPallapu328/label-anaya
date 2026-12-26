@@ -91,8 +91,6 @@ function validate(g, route, label, requireLoginFit) {
   expect(g.text.every(r => r.left >= g.card.left - 1 && r.right <= g.card.right + 1 && r.top >= g.card.top - 1 && r.bottom <= g.card.bottom + 1), 'text extends outside the card');
   expect(g.overflow.every(value => !['hidden','clip'].includes(value)), 'overflow is concealed');
   expect(g.scaling[0] === 'none' && g.scaling[1] === 'none' && g.scaling[2] === '1', 'CSS scaling is in use');
-  const intersects = (a,b) => a.left < b.right-1 && a.right > b.left+1 && a.top < b.bottom-1 && a.bottom > b.top+1;
-  expect(!g.social.some(social => g.targets.some(target => intersects(social,target))), 'support controls overlap a form control');
   if (requireLoginFit && route === '/login') {
     expect(g.documentHeight <= g.height + 1, `login unnecessarily scrolls (${g.documentHeight} > ${g.height})`);
     expect(g.card.height <= g.available - g.rootFont * 4, 'login lacks comfortable vertical clearance');

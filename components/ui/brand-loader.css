@@ -174,7 +174,7 @@
 /* Navigation keeps the mounted page visible beneath the existing branded animation. */
 .anaya-navigation-overlay .anaya-loading-screen {
   top: var(--site-header-height);
-  z-index: 39;
+  z-index: 56;
   background: rgb(255 250 245 / 18%);
   backdrop-filter: blur(.125rem);
   pointer-events: auto;

@@ -343,6 +343,10 @@ body:has(dialog[open]) { overflow: hidden; }
 .cart-summary dl > div { flex-wrap: wrap; }
 .cart-summary dd { margin-left: auto; max-width: 100%; }
 .product-details-title { font-size: clamp(1.875rem, 1.35rem + 1.8vw, 2.25rem); overflow-wrap: anywhere; }
+/* Out-of-stock sizes stay visible and unselectable, with a diagonal strike across the control. */
+.size-option-unavailable { position: relative; overflow: hidden; isolation: isolate; color: #7d746a; border-color: rgb(109 96 79 / 45%); background: #fbf7f2; cursor: not-allowed; }
+.size-option-unavailable::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(to top right, transparent calc(50% - 0.8px), #6d604f calc(50% - 0.8px), #6d604f calc(50% + 0.8px), transparent calc(50% + 0.8px)); }
+.size-option-unavailable input:disabled { opacity: 1; accent-color: #9a9188; }
 .wishlist-heart > svg { transition: transform 300ms ease, color 300ms ease; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .wishlist-heart:hover > svg { color: #6a2438; transform: scale(1.12); animation: wishlist-pulse 300ms ease-in-out; }
