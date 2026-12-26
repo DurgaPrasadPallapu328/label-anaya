@@ -36,7 +36,8 @@ export async function handleProfile(request: Request, options: { fetch?: typeof 
     if (!upstream.ok) {
       const messages: Record<number, string> = {
         400: "Check your details.",
-        403: "Account unavailable. Please contact support.",
+        403: payload?.code === "EMAIL_VERIFIED" ? "Verified email cannot be changed." : "Account unavailable. Please contact support.",
+        409: "This email is already registered.",
         429: "Too many requests. Please wait before trying again.",
         503: "This service is temporarily unavailable. Please try again later.",
       };

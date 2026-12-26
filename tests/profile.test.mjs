@@ -13,9 +13,14 @@ test('profile patch trims names and keeps a valid phone', () => {
 });
 
 test('profile patch rejects unknown keys instead of dropping them', () => {
-  const result = validateProfilePatch({ firstName: 'Anu', email: 'asha@example.com' });
-  assert.equal(result.errors.form, 'Provide only first name, last name, or phone.');
-  assert.equal('email' in result.data, false);
+  const result = validateProfilePatch({ firstName: 'Anu', userId: 'other' });
+  assert.equal(result.errors.form, 'Provide only first name, last name, phone, or email.');
+  assert.equal('userId' in result.data, false);
+});
+
+test('profile patch accepts a valid email and rejects an invalid one', () => {
+  assert.deepEqual(validateProfilePatch({ email: '  Asha@Example.com  ' }).data, { email: 'asha@example.com' });
+  assert.equal(validateProfilePatch({ email: 'not-an-email' }).errors.email, 'Enter a valid email address.');
 });
 
 test('whitespace-only first name is rejected', () => {
@@ -31,22 +36,35 @@ test('clearing last name or phone stores null', () => {
 });
 
 test('changedProfile sends only fields that differ from the current customer', () => {
-  const current = { firstName: 'Asha', lastName: 'Rao', phone: '+919000000001' };
-  const result = changedProfile(current, { firstName: 'Asha', lastName: '', phone: '+919000000001' });
+  const current = { firstName: 'Asha', lastName: 'Rao', phone: '+919000000001', email: 'asha@example.com', emailVerified: false };
+  const result = changedProfile(current, { firstName: 'Asha', lastName: '', phone: '+919000000001', email: 'asha@example.com' });
   assert.equal(result.unchanged, false);
   assert.deepEqual(result.data, { lastName: null });
+});
+
+test('changedProfile includes a new email only while the current email is unverified', () => {
+  const unverified = { firstName: 'Asha', lastName: 'Rao', phone: '+919000000001', email: 'asha@example.com', emailVerified: false };
+  assert.deepEqual(changedProfile(unverified, { firstName: 'Asha', lastName: 'Rao', phone: '+919000000001', email: 'anu@example.com' }).data, { email: 'anu@example.com' });
+  const verified = { ...unverified, emailVerified: true };
+  assert.deepEqual(changedProfile(verified, { firstName: 'Asha', lastName: 'Rao', phone: '+919000000001', email: 'anu@example.com' }).data, {});
 });
 
 test('syncProfileFormValues replaces pristine fields after another tab updates the customer', () => {
   const previous = { firstName: 'Asha', lastName: 'Rao', phone: '+919000000001' };
   const next = { firstName: 'Anu', lastName: 'Rao', phone: '+919000000001' };
-  assert.deepEqual(syncProfileFormValues({ firstName: 'Asha', lastName: 'Rao', phone: '+919000000001' }, previous, next), { firstName: 'Anu', lastName: 'Rao', phone: '+919000000001' });
+  assert.deepEqual(syncProfileFormValues({ firstName: 'Asha', lastName: 'Rao', phone: '+919000000001', email: '' }, previous, next), { firstName: 'Anu', lastName: 'Rao', phone: '+919000000001', email: '' });
 });
 
 test('syncProfileFormValues keeps in-progress edits when the session user refreshes', () => {
   const previous = { firstName: 'Asha', lastName: 'Rao', phone: '+919000000001' };
   const next = { firstName: 'Anu', lastName: 'Rao', phone: '+919000000001' };
-  assert.deepEqual(syncProfileFormValues({ firstName: 'Meera', lastName: 'Rao', phone: '+919000000001' }, previous, next), { firstName: 'Meera', lastName: 'Rao', phone: '+919000000001' });
+  assert.deepEqual(syncProfileFormValues({ firstName: 'Meera', lastName: 'Rao', phone: '+919000000001', email: '' }, previous, next), { firstName: 'Meera', lastName: 'Rao', phone: '+919000000001', email: '' });
+});
+
+test('syncProfileFormValues replaces a pristine email after the customer email changes', () => {
+  const previous = { firstName: 'Asha', lastName: 'Rao', phone: '+919000000001', email: 'asha@example.com' };
+  const next = { firstName: 'Asha', lastName: 'Rao', phone: '+919000000001', email: 'anu@example.com' };
+  assert.deepEqual(syncProfileFormValues({ firstName: 'Asha', lastName: 'Rao', phone: '+919000000001', email: 'asha@example.com' }, previous, next), { firstName: 'Asha', lastName: 'Rao', phone: '+919000000001', email: 'anu@example.com' });
 });
 
 test('changedProfile reports unchanged when every field matches', () => {
@@ -60,7 +78,7 @@ test('profile validation rejects long names, invalid phones and empty patches', 
   assert.ok(validateProfilePatch({ firstName: 'a'.repeat(81) }).errors.firstName);
   assert.ok(validateProfilePatch({ lastName: 'a'.repeat(81) }).errors.lastName);
   assert.equal(validateProfilePatch({ phone: '555' }).errors.phone, 'Use an international number, for example +14155552671.');
-  assert.equal(validateProfilePatch({}).errors.form, 'Provide a first name, last name, or phone number.');
+  assert.equal(validateProfilePatch({}).errors.form, 'Provide a first name, last name, phone number, or email.');
 });
 
 const { handleProfile } = require('../lib/auth/profile-proxy.ts');
@@ -75,20 +93,35 @@ const profileHttp = (body, headers = {}, method = 'PATCH') => new Request(`${ori
 
 test('profile proxy forwards only allowed fields with the cookie bearer token', async () => {
   let outgoing;
-  const response = await handleProfile(profileHttp({ firstName: 'Anu', lastName: null, phone: '+919000000002' }), {
+  const response = await handleProfile(profileHttp({ firstName: 'Anu', lastName: null, phone: '+919000000002', email: 'anu@example.com' }), {
     production: true,
     fetch: async (url, options) => {
       outgoing = { url, method: options.method, headers: new Headers(options.headers), body: JSON.parse(options.body) };
-      return Response.json({ user: { ...user, firstName: 'Anu', lastName: null, phone: '+919000000002', token: 'must never return' } });
+      return Response.json({ user: { ...user, firstName: 'Anu', lastName: null, phone: '+919000000002', email: 'anu@example.com', token: 'must never return' } });
     },
   });
   assert.equal(outgoing.url.endsWith('/api/users/profile'), true);
   assert.equal(outgoing.method, 'PATCH');
   assert.equal(outgoing.headers.get('authorization'), `Bearer ${token}`);
-  assert.deepEqual(outgoing.body, { firstName: 'Anu', lastName: null, phone: '+919000000002' });
+  assert.deepEqual(outgoing.body, { firstName: 'Anu', lastName: null, phone: '+919000000002', email: 'anu@example.com' });
   assert.equal(response.status, 200);
   assert.equal(response.headers.has('set-cookie'), false);
-  assert.deepEqual(await response.json(), { user: { ...user, firstName: 'Anu', lastName: null, phone: '+919000000002' } });
+  assert.deepEqual(await response.json(), { user: { ...user, firstName: 'Anu', lastName: null, phone: '+919000000002', email: 'anu@example.com' } });
+});
+
+test('profile proxy maps a verified-email rejection and a duplicate email', async () => {
+  const verified = await handleProfile(profileHttp({ email: 'anu@example.com' }), {
+    production: true,
+    fetch: async () => Response.json({ code: 'EMAIL_VERIFIED', error: 'Verified email cannot be changed.' }, { status: 403 }),
+  });
+  assert.equal(verified.status, 403);
+  assert.deepEqual(await verified.json(), { error: 'Verified email cannot be changed.' });
+  const duplicate = await handleProfile(profileHttp({ email: 'taken@example.com' }), {
+    production: true,
+    fetch: async () => Response.json({ error: 'Email already registered.' }, { status: 409 }),
+  });
+  assert.equal(duplicate.status, 409);
+  assert.deepEqual(await duplicate.json(), { error: 'This email is already registered.' });
 });
 
 test('profile proxy rejects cross-origin, missing session, empty body and extra keys before fetch', async () => {
@@ -96,7 +129,7 @@ test('profile proxy rejects cross-origin, missing session, empty body and extra 
   assert.equal((await handleProfile(profileHttp({ firstName: 'Anu' }, { origin: 'https://evil.invalid' }), { fetch, production: true })).status, 403);
   assert.equal((await handleProfile(profileHttp({ firstName: 'Anu' }, { cookie: '' }), { fetch, production: true })).status, 401);
   assert.equal((await handleProfile(profileHttp({}), { fetch, production: true })).status, 400);
-  assert.equal((await handleProfile(profileHttp({ firstName: 'Anu', email: 'asha@example.com' }), { fetch, production: true })).status, 400);
+  assert.equal((await handleProfile(profileHttp({ firstName: 'Anu', email: 'not-an-email' }), { fetch, production: true })).status, 400);
   assert.equal((await handleProfile(profileHttp({ userId: 'other' }), { fetch, production: true })).status, 400);
   assert.equal((await handleProfile(profileHttp({ role: 'admin' }), { fetch, production: true })).status, 400);
 });

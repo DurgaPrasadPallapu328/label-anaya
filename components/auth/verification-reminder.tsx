@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
-import { authRequest, AuthError } from "@/lib/auth/client";
+import { authRequest, AuthError, profileRequest } from "@/lib/auth/client";
+import { validateProfilePatch } from "@/lib/auth/profile";
 import { useSession } from "./session-provider";
 import "./auth.css";
 
@@ -27,6 +28,8 @@ export function VerificationReminder({ checkout, required, onVerified, link }: P
   const [now, setNow] = useState(0);
   const [confirmed, setConfirmed] = useState(false);
   const [attempts, setAttempts] = useState(0);
+  const previousEmail = useRef(user?.email ?? "");
+  const [emailDraft, setEmailDraft] = useState(user?.email ?? "");
   const remaining = Math.max(0, Math.ceil((expires - now) / 1000));
   const cooldown = Math.max(0, Math.ceil((retry - now) / 1000));
   const ticking = remaining > 0 || cooldown > 0;
@@ -40,6 +43,11 @@ export function VerificationReminder({ checkout, required, onVerified, link }: P
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [ticking]);
+  useEffect(() => {
+    if (!user) return;
+    setEmailDraft(current => current.trim().toLowerCase() === previousEmail.current ? user.email : current);
+    previousEmail.current = user.email;
+  }, [user]);
 
   if (!user) return null;
   if (user.emailVerified && !required) return checkout && !confirmed ? null :
@@ -57,6 +65,16 @@ export function VerificationReminder({ checkout, required, onVerified, link }: P
     setBusy(action);
     setError("");
     try {
+      if (action === "send" && !confirmed && !user.emailVerified) {
+        const nextEmail = emailDraft.trim().toLowerCase();
+        const checked = validateProfilePatch({ email: nextEmail });
+        if (checked.errors.email) { setError(checked.errors.email); return; }
+        if (nextEmail !== user.email) {
+          const saved = await profileRequest({ email: nextEmail });
+          setCustomer(saved.user);
+          setEmailDraft(saved.user.email);
+        }
+      }
       const result = confirmed ? { emailVerified: true } : action === "send"
         ? await authRequest("send-verification-otp", {})
         : await authRequest("verify-email-otp", { otp });
@@ -121,8 +139,8 @@ export function VerificationReminder({ checkout, required, onVerified, link }: P
   const controls = <>
       {confirmed ? <button className={primary} disabled={!!busy} onClick={() => void request("send")}>Refresh verification status</button> : <>
       {(!checkout || !!expires) && (checkout
-        ? <p className="my-3 wrap-anywhere">{expires ? "Enter the OTP sent to" : "Send a six-digit OTP to"} <strong>{user.email}</strong></p>
-        : <><p className="auth-verify-copy">{expires ? "Enter the six-digit code sent to" : "We'll send a six-digit code to"}</p><p className="auth-verify-email">{user.email}</p></>)}
+        ? <p className="my-3 wrap-anywhere">{expires ? "Enter the OTP sent to" : "Send a six-digit OTP to"} {expires ? <strong>{user.email}</strong> : <input className="mt-2 block w-full rounded-md border border-olive/40 bg-white px-3 py-2" type="email" name="email" autoComplete="email" maxLength={254} aria-label="Email" value={emailDraft} disabled={!!busy} onChange={event => setEmailDraft(event.target.value)} />}</p>
+        : <><p className="auth-verify-copy">{expires ? "Enter the six-digit code sent to" : "We'll send a six-digit code to"}</p>{expires ? <p className="auth-verify-email">{user.email}</p> : <input className="auth-verify-email" type="email" name="email" autoComplete="email" maxLength={254} aria-label="Email" value={emailDraft} disabled={!!busy} onChange={event => setEmailDraft(event.target.value)} />}</>)}
       {!!expires && <form className={checkout ? undefined : "auth-verify-otp"} onSubmit={event => { event.preventDefault(); void request("verify"); }}>
         <p className={checkout ? "mb-2 font-medium" : "auth-verify-otp-label"}>Enter OTP</p>
         <div className={checkout ? "grid grid-cols-6 gap-1.5" : "auth-verify-digits"}>
@@ -155,7 +173,7 @@ export function VerificationReminder({ checkout, required, onVerified, link }: P
     <h2 id={title} className="mb-2 text-xl text-olive">Verify your email</h2>
     <p>Please verify your email before placing your order.</p>
     <div className="mt-3 flex flex-wrap items-center gap-4">
-      <strong className="min-w-0 wrap-anywhere">{user.email}</strong>
+      {expires ? <strong className="min-w-0 wrap-anywhere">{user.email}</strong> : <input className="min-h-11 min-w-0 flex-1 rounded-md border border-olive/40 bg-white px-3" type="email" name="email" autoComplete="email" maxLength={254} aria-label="Email" value={emailDraft} disabled={!!busy} onChange={event => setEmailDraft(event.target.value)} />}
       {!expires && !confirmed && <button type="button" className={primary} disabled={!!busy || cooldown > 0}
         onClick={() => void request("send")}>
         {busy ? "Sending..." : cooldown ? "Try again in " + clock(cooldown) : "Verify Email"}
@@ -167,6 +185,8 @@ export function VerificationReminder({ checkout, required, onVerified, link }: P
   return <div className={link ? "inline-flex items-center" : undefined}>
     <button type="button" className={link ? "auth-text-link" : primary} onClick={() => {
       setNow(Date.now());
+      setEmailDraft(user.email);
+      setError("");
       dialog.current?.showModal();
       inputs.current[0]?.focus();
     }}>Verify Email</button>

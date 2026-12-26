@@ -13,7 +13,7 @@ export type Customer = {
 export type AuthAction = "login" | "register" | "me" | "logout" | "change-password" | "forgot-password" | "verify-reset-otp" | "reset-password" | "verify-email" | "send-verification-email" | "send-verification-otp" | "verify-email-otp";
 export type AuthFields = Record<string, string>;
 export type FieldErrors = Record<string, string>;
-export type ProfilePatch = { firstName?: string; lastName?: string | null; phone?: string | null };
+export type ProfilePatch = { firstName?: string; lastName?: string | null; phone?: string | null; email?: string };
 export type AddressType = "home" | "work" | "other";
 export type Address = {
   id: string;

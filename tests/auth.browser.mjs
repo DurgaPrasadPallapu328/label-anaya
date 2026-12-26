@@ -73,6 +73,7 @@ async function interceptProfile(event) {
   if ('firstName' in body) user.firstName = body.firstName;
   if ('lastName' in body) user.lastName = body.lastName;
   if ('phone' in body) user.phone = body.phone;
+  if ('email' in body) user.email = body.email;
   return respond(event, { user });
 }
 const addresses = [];
@@ -333,10 +334,11 @@ try {
   report.checks.push('successful sign-in rejects an external return path');
   await navigate('/account');
   await check(`!!document.querySelector('a[href="/account/profile"]')`, 'signed-in account offers edit profile');
+  await check(`document.querySelector('.auth-account-email [name=email]')?.value === ${JSON.stringify(user.email)}`, 'unverified account email is editable');
   await navigate('/account/profile');
   await wait('!!document.querySelector(".auth-form")');
   await check(`document.querySelector('[name=firstName]').value === ${JSON.stringify(user.firstName)} && document.querySelector('[name=lastName]').value === ${JSON.stringify(user.lastName || '')} && document.querySelector('[name=phone]').value === ${JSON.stringify(user.phone || '')}`, 'profile form prefills the signed-in customer');
-  await check(`document.querySelector('#main-content').textContent.includes(${JSON.stringify(user.email)}) && !document.querySelector('[name=email]')`, 'profile email stays visible and read-only');
+  await check(`document.querySelector('[name=email]')?.value === ${JSON.stringify(user.email)}`, 'unverified profile email is editable');
   const profileBefore = requests.filter(request => request.action === 'profile').length;
   await submit(); await wait(text('No changes to save'));
   assert.equal(requests.filter(request => request.action === 'profile').length, profileBefore, 'unchanged profile does not PATCH');

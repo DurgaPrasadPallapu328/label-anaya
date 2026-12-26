@@ -16,6 +16,7 @@ const fields: Field[] = [
   { name: "lastName", label: "Last name", autoComplete: "family-name", maxLength: 80, required: false },
   { name: "phone", label: "Phone number", type: "tel", autoComplete: "tel", required: false, maxLength: 16, help: "International format, for example +14155552671." },
 ];
+const emailField: Field = { name: "email", label: "Email", type: "email", autoComplete: "email", maxLength: 254 };
 
 export function ProfileForm() {
   const router = useRouter();
@@ -26,7 +27,7 @@ export function ProfileForm() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [values, setValues] = useState({ firstName: user?.firstName ?? "", lastName: user?.lastName ?? "", phone: user?.phone ?? "" });
+  const [values, setValues] = useState({ firstName: user?.firstName ?? "", lastName: user?.lastName ?? "", phone: user?.phone ?? "", email: user?.email ?? "" });
   const previousUser = useRef(user);
   useEffect(() => {
     if (!user || !previousUser.current) { previousUser.current = user; return; }
@@ -35,15 +36,16 @@ export function ProfileForm() {
   }, [user]);
   if (!user) return null;
   const current = user;
+  const emailDirty = !current.emailVerified && values.email.trim().toLowerCase() !== current.email;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (lock.current) return;
     const form = event.currentTarget;
-    const result = changedProfile(current, values);
+    const result = changedProfile(current, current.emailVerified ? { firstName: values.firstName, lastName: values.lastName, phone: values.phone } : values);
     setErrors(result.errors); setError(""); setNotice("");
     if (Object.keys(result.errors).length) {
-      const firstInvalid = fields.find(field => result.errors[field.name]);
+      const firstInvalid = [...fields, emailField].find(field => result.errors[field.name]);
       if (firstInvalid) form.querySelector<HTMLInputElement>(`[name="${firstInvalid.name}"]`)?.focus();
       setError("Please check the highlighted fields.");
       return;
@@ -62,11 +64,18 @@ export function ProfileForm() {
 
   return <>
     {notice && <p className="auth-notice" role="status">{notice}</p>}
-    <VerificationReminder key={user.id} />
     <form noValidate onSubmit={submit} className="auth-form" aria-label="Edit profile" aria-busy={busy}>
       <fieldset disabled={busy} className="auth-fields">
-        {fields.map(field => <FormField key={field.name} field={field} error={errors[field.name]} value={values[field.name as keyof typeof values]} onChange={event => setValues(current => ({ ...current, [field.name]: event.target.value }))} />)}
-        <dl className="auth-account-details"><div><dt>Email</dt><dd>{current.email}</dd></div></dl>
+        {fields.map(field => <FormField key={field.name} field={field} error={errors[field.name]} value={values[field.name as keyof typeof values]} onChange={event => setValues(currentValues => ({ ...currentValues, [field.name]: event.target.value }))} />)}
+        {current.emailVerified
+          ? <dl className="auth-account-details"><div><dt>Email</dt><dd className="auth-account-email"><span>{current.email}</span><VerificationReminder key={current.id} link /></dd></div></dl>
+          : <div className="auth-profile-email">
+              <div className="auth-profile-email-row">
+                <FormField field={emailField} error={errors.email} value={values.email} onChange={event => setValues(currentValues => ({ ...currentValues, email: event.target.value }))} />
+                {!emailDirty && <VerificationReminder key={current.id} link />}
+              </div>
+              {emailDirty && <p className="auth-help">Save changes before verifying a new email.</p>}
+            </div>}
       </fieldset>
       <button className="auth-button" type="submit" disabled={busy}>{busy ? "Please wait…" : "Save changes"}</button>
     </form>
