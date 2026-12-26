@@ -80,3 +80,7 @@
   .order-detail-actions a { flex: 1 1 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .order-loading span { animation: none; } }
+
+.order-timeline li.tracking-upcoming { color: var(--color-muted); }
+.order-timeline li.tracking-upcoming::before { background: var(--color-peach); border: 2px solid #989d78; }
+.order-timeline li[aria-current="step"]::before { box-shadow: 0 0 0 3px var(--color-peach), 0 0 0 5px var(--color-olive); }
