@@ -48,5 +48,5 @@ export function AccountDetails() {
         : <><input name="email" type="email" autoComplete="email" maxLength={254} value={email} disabled={busy} aria-label="Email" onChange={event => { setEmail(event.target.value); setError(""); }} /><VerificationReminder key={current.id} link />{dirty && <button type="button" className="auth-text-link" disabled={busy} onClick={() => void saveEmail()}>{busy ? "Saving…" : "Save email"}</button>}</>}
     </dd>{error && <p className="auth-error" role="alert">{error}</p>}</div>
     <div><dt>Phone</dt><dd>{current.phone || "Not provided"}</dd></div>
-  </dl><div className="auth-account-actions auth-account-actions-split"><Link href="/account/profile" className="auth-text-link">Edit profile</Link><Link href="/account/reviews" className="auth-text-link">My Reviews</Link><Link href="/account/change-password" className="auth-text-link">Change Password</Link></div></>;
+  </dl><div className="auth-account-actions auth-account-actions-split"><Link href="/account/profile" className="auth-text-link">Edit profile</Link><Link href="/account/change-password" className="auth-text-link">Change Password</Link></div></>;
 }

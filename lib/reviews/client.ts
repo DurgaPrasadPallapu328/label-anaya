@@ -31,8 +31,8 @@ export async function reviewsApi<T>(path: string, body?: FormData | Record<strin
 const revisions = new Map<string, number>();
 const updated = "label-anaya:reviews-updated";
 
-export function reviewRevision(productId?: string) {
-  return revisions.get(productId ?? "mine") ?? 0;
+export function reviewRevision(productId: string) {
+  return revisions.get(productId) ?? 0;
 }
 
 export function subscribeReviews(listener: () => void) {
@@ -41,7 +41,7 @@ export function subscribeReviews(listener: () => void) {
 }
 
 export function invalidateReviews(productId: string) {
-  for (const key of [productId, "mine"]) revisions.set(key, reviewRevision(key) + 1);
+  revisions.set(productId, reviewRevision(productId) + 1);
   window.dispatchEvent(new Event(updated));
 }
 

@@ -38,39 +38,31 @@ function Photos({ photos, refresh }: { photos: Review["images"]; refresh: () => 
   </div>;
 }
 
-function ReviewCard({ review, mine, refresh }: { review: Review; mine: boolean; refresh: () => void }) {
+function ReviewCard({ review, refresh }: { review: Review; refresh: () => void }) {
   return <article className="space-y-2 border-t border-olive/20 py-5 wrap-anywhere">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <strong>{mine ? review.productName : review.customerName}</strong>
-      {!mine && review.isMine === true && <span className="rounded-full bg-peach px-3 py-1 text-sm text-olive">Your Review</span>}
-      {mine ? <span className="rounded-full bg-peach px-3 py-1 text-sm capitalize">{review.status}</span> :
-        review.verifiedPurchase && <span className="text-sm text-olive">✓ Verified purchase</span>}
+      <strong>{review.customerName}</strong>
+      {review.isMine === true && <span className="rounded-full bg-peach px-3 py-1 text-sm text-olive">Your Review</span>}
+      {review.verifiedPurchase && <span className="text-sm text-olive">✓ Verified purchase</span>}
       <time dateTime={review.createdAt} className="text-sm text-muted">{new Date(review.createdAt).toLocaleDateString("en-IN",{ dateStyle:"medium" })}</time>
     </div>
     <div className="flex flex-wrap items-center gap-3"><Stars value={review.rating}/><strong>{review.title}</strong></div>
     <p className="whitespace-pre-wrap">{review.comment}</p>
     <p className="text-sm text-muted">{[review.size && "Size " + review.size, review.fit && fitLabels[review.fit]].filter(Boolean).join(" · ")}</p>
     {!!review.images?.length && <Photos key={review.images[0].url} photos={review.images} refresh={refresh}/>}
-    {mine && review.rejectionReason && <p className="rounded-lg bg-peach p-3">Reason for rejection: {review.rejectionReason}</p>}
-    {mine && review.orderId && <Link className="inline-block text-olive underline" href={"/account/orders/" + encodeURIComponent(review.orderId)}>View order</Link>}
   </article>;
 }
 
-export function MyReviews() {
-  return <Reviews/>;
-}
-
-export function Reviews({ productId }: { productId?: string }) {
+export function Reviews({ productId }: { productId: string }) {
   const { user, status } = useSession();
   const version = useSyncExternalStore(subscribeReviews, () => reviewRevision(productId), () => 0);
   if (status === "loading") return <p role="status">Loading reviews…</p>;
-  if (!productId && !user) return null;
   // Changing the viewer unmounts old cards and cancels their in-flight request.
   const key = JSON.stringify([status, user?.id, productId, version]);
   return <ReviewList key={key} productId={productId}/>;
 }
 
-function ReviewList({ productId }: { productId?: string }) {
+function ReviewList({ productId }: { productId: string }) {
   const [filters,setFilters] = useState({ rating:"", sort:"newest", photos:false, page:1 });
   const [revision,setRevision] = useState(0);
   const [result,setResult] = useState<{ path:string; data?:ReviewPage; error?:string }>();
@@ -79,7 +71,7 @@ function ReviewList({ productId }: { productId?: string }) {
   const params = new URLSearchParams({ page:String(page),limit:"5",sort });
   if (rating) params.set("rating",rating);
   if (photos) params.set("withPhotos","true");
-  const path = (productId ? "products/" + productId + "/reviews" : "users/reviews") + "?" + params;
+  const path = "products/" + productId + "/reviews?" + params;
   const data = result?.path === path ? result.data : undefined;
   const error = result?.path === path ? result.error : undefined;
   const summary = data?.summary;
@@ -100,7 +92,7 @@ function ReviewList({ productId }: { productId?: string }) {
   }
   return <section id="reviews" className="my-8 scroll-mt-28 space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      {productId ? <h2 className="text-2xl text-olive">Customer reviews</h2> : <h1 className="text-3xl text-olive">My Reviews</h1>}
+      <h2 className="text-2xl text-olive">Customer reviews</h2>
       <Link href="/account/orders" className="text-olive underline">Review a delivered purchase</Link>
     </div>
     {summary && summary.reviewCount > 0 && summary.averageRating !== null && <div className="grid items-center gap-6 rounded-xl bg-peach p-5 sm:grid-cols-[1fr_2fr]">
@@ -122,8 +114,8 @@ function ReviewList({ productId }: { productId?: string }) {
     </div>
     {error ? <p role="alert">{error} <button className={control} onClick={() => {setResult(undefined);setRevision(v => v+1);}}>Retry</button></p> :
       !data ? <p role="status" className="rounded-xl bg-peach p-5 motion-safe:animate-pulse">Loading reviews…</p> :
-      !data.reviews.length ? <p>{photos || rating ? "No reviews match these filters." : productId ? "No reviews yet. Be the first to share your experience." : "You haven’t submitted any reviews yet."}</p> :
-      <div>{data.reviews.map(review => <ReviewCard key={review.id} review={review} mine={!productId} refresh={refreshPhoto}/>)}</div>}
+      !data.reviews.length ? <p>{photos || rating ? "No reviews match these filters." : "No reviews yet. Be the first to share your experience."}</p> :
+      <div>{data.reviews.map(review => <ReviewCard key={review.id} review={review} refresh={refreshPhoto}/>)}</div>}
     {data && data.pagination.totalPages > 1 && <div className="flex flex-wrap items-center justify-center gap-3">
       <button className={control} disabled={page <= 1} onClick={() => setFilters({...filters,page:page-1})}>Previous</button>
       <span>{page} / {data.pagination.totalPages} · {data.pagination.total} results</span>

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { invalidateReviews, reviewsApi, ReviewError, reviewValidation } from "@/lib/reviews/client";
 import type { OrderItem } from "@/lib/checkout/service";
@@ -128,7 +127,6 @@ export function OrderReview({ item, onSubmitted }: { item: OrderItem; onSubmitte
     {message && <p role="status" className="fixed bottom-6 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-lg bg-olive px-5 py-3 text-center text-white shadow-lg">{message}</p>}
     {submitted || item.hasReviewed ? <p>
       Review Submitted
-      {" "}<Link href="/account/reviews" className="text-olive underline">My Reviews</Link>
     </p> : <button type="button" className={button} onClick={() => setOpen(true)}>Write a Review</button>}
     {open && <ReviewForm item={item} close={() => setOpen(false)} done={text => {
       setMessage(text);
