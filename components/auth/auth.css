@@ -99,12 +99,13 @@ input.auth-verify-email { font: inherit; font-weight: 700; }
   }
 }
 
-/* Keep the shared support stack fixed at the bottom-right on auth pages.
-   Extra bottom space lets long forms scroll clear of those controls. */
 @media (width < 48rem) {
-  #main-content.auth-page {
-    padding-bottom: calc(9.5rem + env(safe-area-inset-bottom));
-  }
+  /* Leave room beside the last two actions for the floating contact buttons. */
+  .auth-card .auth-form > .auth-button,
+  .auth-card .auth-form:has(input[name="confirmPassword"]) .auth-fields > :last-child,
+  .auth-card > .auth-links { margin-inline-end: 12%; }
+  .account-dashboard nav > button { width: calc(100% - 3.75rem); }
+  .account-dashboard .account-signout { width: calc(100% - 3.75rem); }
 }
 
 /* Keep the established phone layout. Larger screens budget space from the
@@ -151,3 +152,7 @@ input.auth-verify-email { font: inherit; font-weight: 700; }
 .account-menu-panel { position: absolute; right: 0; top: 100%; z-index: 40; width: min(17rem, calc(100vw - 2rem)); padding: 1rem; background: #fffaf5; border: .0625rem solid #454f2033; box-shadow: 0 .5rem 1.5rem #2413091a; border-radius: .5rem; overflow-wrap: anywhere; }
 .account-menu-panel a, .account-menu-panel button { display: block; min-height: 2.75rem; padding-block: .65rem; text-align: left; width: 100%; }
 .account-menu-panel a:hover, .account-menu-panel button:hover { text-decoration: underline; }
+
+@media (min-width: 48rem) {
+  #main-content.account-dashboard { width: min(100% - 4rem, 62rem); }
+}

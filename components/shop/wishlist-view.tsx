@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { clearWishlist, fetchWishlist, toggleWishlist, useWishlist } from "@/lib/wishlist";
+import { fetchWishlist, toggleWishlist, useWishlist } from "@/lib/wishlist";
 import type { SavedProduct } from "@/lib/wishlist-api";
 import type { Product } from "@/lib/products";
 import { getProductImageUrl } from "@/lib/cart/domain";
@@ -22,7 +22,7 @@ function fromSaved(item: SavedProduct): Product {
 }
 
 export function WishlistView() {
-  const { owner, ids, items, ready, busy, error } = useWishlist();
+  const { owner, ids, items, ready, error } = useWishlist();
   const [products, setProducts] = useState<Product[]>();
   const [failed, setFailed] = useState(false);
   const [reload, retry] = useState(0);
@@ -53,17 +53,10 @@ export function WishlistView() {
   const catalog = new Map((products || []).map(p => [p.id, p]));
   const saved = needsCatalog ? Array.from(ids).reverse().map(id => ({ id, product: catalog.get(id) }))
     : items.filter(item => ids.has(item.productId)).map(item => ({ id: item.productId, product: fromSaved(item) }));
-  return <>
-    <div className="mb-5 flex flex-wrap items-center gap-x-5 text-olive">
-      {/* <h2 className="mr-auto text-2xl">Wishlist ({ids.size})</h2> */}
-      <Link className="py-3 underline" href="/shop">Continue Shopping</Link>
-      {/* <button disabled={busy} className="hidden py-3 underline lg:inline" onClick={() => { if (window.confirm("Remove all products from your wishlist?")) void clearWishlist(); }}>Clear Wishlist</button> */}
-    </div>
-    <ul className="product-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+  return <ul className="product-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
       {saved.map(({ id, product }) => <li key={id}>{product ? <ProductCard product={product} /> :
         <div className="rounded-xl bg-peach p-4">Product no longer available.
           <button className="block py-3 underline" onClick={() => void toggleWishlist(id)}>Remove from wishlist</button>
         </div>}</li>)}
-    </ul>
-  </>;
+  </ul>;
 }

@@ -32,6 +32,11 @@ body {
 
 /* One natural page ending, including devices with a home indicator. */
 #main-content { padding-bottom: calc(clamp(1.5rem, 2.5vw, 2rem) + env(safe-area-inset-bottom)); }
+@media (width < 48rem) {
+  #main-content:not(:has(+ footer)) {
+    padding-bottom: calc(2dvh + env(safe-area-inset-bottom));
+  }
+}
 #main-content > :last-child { margin-bottom: 0; }
 
 button, a, input { touch-action: manipulation; }

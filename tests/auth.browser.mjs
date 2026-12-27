@@ -452,10 +452,10 @@ try {
   await regainFocus(); await wait('!document.querySelector(".account-menu")');
   report.checks.push('a 401 on window return expires the restored session');
   await login(); failLogout = true;
-  await evaluate('[...document.querySelectorAll("#main-content button")].find(e=>e.textContent==="Logout").click()');
+  await evaluate('[...document.querySelectorAll("#main-content button")].find(e=>e.textContent==="Sign Out").click()');
   await wait(text('could not confirm')); await check(text('TEST001'), 'failed logout retains account and reports uncertain revocation');
   failLogout = false;
-  await evaluate('[...document.querySelectorAll("#main-content button")].find(e=>e.textContent==="Logout").click()'); await wait('location.pathname === "/"');
+  await evaluate('[...document.querySelectorAll("#main-content button")].find(e=>e.textContent==="Sign Out").click()'); await wait('location.pathname === "/"');
   report.checks.push('logout 204 returns to storefront');
   console.log('Session failures, cross-tab invalidation and logout passed');
   for (const email of ['unknown@example.invalid', user.email]) {
