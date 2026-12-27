@@ -110,10 +110,12 @@ try {
   await visit('/shop');
   await wait('location.pathname==="/shop" && document.readyState==="complete"');
   const card='document.querySelector(\'article a[href="/products/'+selected.slug+'"]\')?.closest("article")';
-  await wait(card+'?.querySelector("select")');
-  await wait('document.querySelector("[data-cart-badge]")');
-  await b.evaluate('(' +card+ ').querySelector("select").value='+JSON.stringify(variant.size));
-  await b.evaluate('(' +card+ ').querySelector("button[type=submit]").click()');
+  await wait(card);
+  assert.equal(await b.evaluate(card+'?.querySelector("select,button[type=submit]")===null'),true);
+  await b.evaluate(card+'.querySelector("a").click()');
+  await wait('location.pathname==='+JSON.stringify('/products/'+selected.slug)+' && '+quantityInput);
+  await selectSize(variant.size);
+  await click('button[value=buy-now]');
   await preview(1);
   await click('[data-cart-flight-target]');
   await click('.cart-drawer-footer button.cart-drawer-primary');
