@@ -6,7 +6,7 @@ const id = '22222222-2222-4222-8222-222222222222';
 const user = { id:'fixture', firstName:'Test', lastName:'Customer', email:'test@example.invalid', role:'customer', status:'active', emailVerified:true };
 const address = { id,addressType:'home',recipientName:'Test Customer',phone:'+919876543210',addressLine1:'Test Street',city:'Hyderabad',state:'Telangana',postalCode:'500001',country:'IN',isDefault:true };
 const product = { productId:'product',name:'Test dress',size:'M',unitPriceMinor:149900,currency:'INR',availability:{status:'available',maxQuantity:5} };
-const cart = { items:[{id:'line',quantity:1,lineTotalPaise:149900,needsAttention:false,product}],itemCount:1,subtotalPaise:149900,currency:'INR' };
+const cart = { items:[{id,quantity:1,lineTotalPaise:149900,needsAttention:false,product}],itemCount:1,subtotalPaise:149900,currency:'INR' };
 const preview = {...cart,address,addressId:id,previewId:'a'.repeat(64),shippingPaise:0,discountPaise:0,totalPaise:149900};
 const order = {...preview,id,orderNumber:'LA-TEST',paymentMethod:'razorpay_test',paymentStatus:'paid',fulfillmentStatus:'processing',createdAt:new Date().toISOString()};
 const script = `window.Razorpay=class {
@@ -16,19 +16,21 @@ const script = `window.Razorpay=class {
   close(){}
 }`;
 const b = await launchBrowser();
-const server = spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p','3432'],{windowsHide:true,stdio:'ignore'});
-const base = 'http://127.0.0.1:3432';
-let creates=0, verifies=0, legacy=0, refreshed=false, empty=false;
+const dev = process.argv.includes("--dev");
+const server = dev ? null : spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p','3432'],{windowsHide:true,stdio:'ignore'});
+const base = dev ? 'http://localhost:3000' : 'http://127.0.0.1:3432';
+let reserved=true, releases=0, creates=0, verifies=0, legacy=0, refreshed=false, empty=false;
 const requests = new Set();
+const paidSelections = [];
 const button = label => `Array.from(document.querySelectorAll('button')).find(el=>el.innerText.trim().startsWith('${label}')&&!el.disabled)`;
-const wait = expression => b.waitFor(expression,6000);
+const wait = expression => b.waitFor(expression,dev ? 20000 : 6000);
 async function click(label) {
   await wait(button(label));
   await b.evaluate(button(label)+'.click()');
 }
 async function visit(path) {
   await b.send('Page.navigate',{url:base+path});
-  await wait('location.pathname==='+JSON.stringify(path)+' && document.readyState==="complete"');
+  await wait('location.pathname==='+JSON.stringify(path.split("?")[0])+' && document.readyState==="complete"');
 }
 try {
   for(let i=0;i<60;i++){
@@ -48,9 +50,19 @@ try {
       data=empty||refreshed?{items:[],itemCount:0,subtotalPaise:0,currency:'INR'}:cart;
     }
     if(path==='/api/checkout/preview') data=preview;
+    if(path==='/api/payments/razorpay/release') {
+      releases++;
+      data={released:true};
+    }
     if(path==='/api/payments/razorpay/order'){
-      creates++;
-      data={keyId:'rzp_test_example',amount:149900,orderId:'order_example',currency:'INR',mode:'test'};
+      paidSelections.push(JSON.parse(request.postData).cartItemIds);
+      if(reserved) {
+        status=409;
+        data={code:'STOCK_RESERVED',error:'The requested quantity is temporarily reserved. Please try again in a few minutes.'};
+      } else {
+        creates++;
+        data={keyId:'rzp_test_example',amount:149900,orderId:'order_example',currency:'INR',mode:'test',reservationSeconds:300};
+      }
     }
     if(path==='/api/payments/razorpay/verify'){
       verifies++;
@@ -68,13 +80,18 @@ try {
   });
   await b.send('Fetch.enable',{patterns:[{urlPattern:'*/api/*'},{urlPattern:'https://checkout.razorpay.com/*'}]});
   await b.viewport(390,844);
-  await visit('/checkout');
+  await visit('/checkout?source=bag&items='+id);
   await click('Next');
   await wait(button('Pay '));
   assert.equal(creates,0);
+  await click('Pay ');
+  await wait("document.body.innerText.includes('temporarily reserved')");
+  assert.equal(await b.evaluate('window.opens || 0'),0);
+  reserved=false;
   await b.evaluate(`{const btn=${button('Pay ')};btn.click();btn.click()}`);
   await wait('window.opens===1');
   assert.equal(creates,1);
+  assert.equal(await b.evaluate('qa.timeout'),300);
   await b.evaluate('qa.modal.ondismiss()');
   await click('Pay ');
   await wait('window.opens===2');
@@ -86,6 +103,8 @@ try {
   await wait("document.body.innerText.includes('Verifying Payment')");
   await wait("document.body.innerText.includes('Payment Successful')");
   assert.equal(verifies,3);
+  assert.equal(releases,2);
+  assert.deepEqual(paidSelections,[[id],[id],[id],[id]]);
   assert.equal(creates,3);
   assert.equal(await b.evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
   await b.viewport(1280,900);
@@ -104,15 +123,15 @@ try {
   refreshed=false;
   verifies=0;
   empty=true;
-  await visit('/checkout');
+  await visit('/checkout?source=bag');
   await wait("document.body.innerText.includes('Your cart is empty')");
   empty=false;
   cart.items[0].needsAttention=true;
-  await visit('/checkout');
+  await visit('/checkout?source=bag');
   await wait("document.body.innerText.includes('insufficient stock')");
   cart.items[0].needsAttention=false;
   user.emailVerified=false;
-  await visit('/checkout');
+  await visit('/checkout?source=bag');
   await click('Next');
   await wait("document.body.innerText.includes('Deliver to') && /verify/i.test(document.body.innerText)");
   assert.equal(await b.evaluate('Boolean('+button('Pay ')+')'),false);
@@ -123,6 +142,6 @@ try {
   console.error([...requests],await b.evaluate('document.body.innerText.slice(0,650)'));
   throw error;
 } finally {
-  server.kill();
+  server?.kill();
   await b.close();
 }

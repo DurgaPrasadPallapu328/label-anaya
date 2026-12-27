@@ -8,6 +8,7 @@ type Options = {
   theme: { color: string };
   prefill: { name: string; email: string; contact?: string };
   handler: (response: PaymentResponse) => void;
+  timeout: number; retry: { enabled: boolean };
   modal: { ondismiss: () => void };
 };
 type Checkout = { open(): void; close(): void; on(event: "payment.failed", handler: () => void): void };
@@ -45,13 +46,14 @@ export function loadCheckout(): Promise<Constructor> {
 }
 
 export function createCheckout(Razorpay: Constructor, order: GatewayOrder, preview: Preview, user: Customer,
-  callbacks: { verify: (response: PaymentResponse | null) => void; dismiss: (failed: boolean) => void; failure: () => void }) {
+  callbacks: { verify: (response: PaymentResponse | null) => void; dismiss: (failed: boolean) => void }) {
   if (order.amount !== preview.totalPaise || order.currency !== preview.currency)
     throw new CheckoutError("Your total changed. Review the updated amount.", 409, "CHECKOUT_CHANGED");
   let settled = false;
-  let failed = false;
+
   const checkout = new Razorpay({
     key: order.keyId, amount: order.amount, currency: order.currency, order_id: order.orderId,
+    timeout: order.reservationSeconds, retry: { enabled: false },
     name: "Label Anaya", description: "Label Anaya Order Payment",
     image: new URL("/images/Anaya-logo.jpg", window.location.origin).href,
     theme: { color: "#4B5320" },
@@ -67,14 +69,14 @@ export function createCheckout(Razorpay: Constructor, order: GatewayOrder, previ
     modal: { ondismiss() {
       if (settled) return;
       settled = true;
-      callbacks.dismiss(failed);
+      callbacks.dismiss(false);
     } },
   });
   checkout.on("payment.failed", () => {
     if (settled) return;
-    failed = true;
-    // The same popup can still produce a successful retry.
-    callbacks.failure();
+    settled = true;
+    callbacks.dismiss(true);
+    checkout.close();
   });
   return checkout;
 }

@@ -29,9 +29,18 @@ export function usePayment(owner: string, issue: (error: CheckoutError) => void,
   const popup = useRef<ReturnType<typeof createCheckout> | null>(null);
   const receipt = useRef<{ fields: PaymentResponse; amount: number } | null>(null);
   const verifying = useRef(false);
+  const heldOrder = useRef<string | null>(null);
+  const release = useRef<Promise<void>>(Promise.resolve());
+
+  function releaseStock() {
+    const id = heldOrder.current;
+    heldOrder.current = null;
+    if (id) release.current = checkoutService.releasePayment(id).catch(() => {});
+  }
 
   useLayoutEffect(() => () => {
     active.current?.abort();
+    releaseStock();
     active.current = null;
     popup.current?.close();
     popup.current = null;
@@ -99,35 +108,43 @@ export function usePayment(owner: string, issue: (error: CheckoutError) => void,
     setNotice("");
     setPayment({ phase: "preparing" });
     try {
+      await release.current;
       const Razorpay = await loadCheckout();
       if (controller.signal.aborted) return;
       if (!stillValid()) throw new CheckoutError("Checkout changed.", 409, "CHECKOUT_CHANGED");
       const order = await checkoutService.createPayment(preview);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        void checkoutService.releasePayment(order.orderId).catch(() => {});
+        return;
+      }
+      heldOrder.current = order.orderId;
+      const expires = Date.now() + order.reservationSeconds * 1000;
       if (!stillValid()) throw new CheckoutError("Checkout changed.", 409, "CHECKOUT_CHANGED");
       setPayment({ phase: "opening" });
       popup.current = createCheckout(Razorpay, order, preview, user, {
         verify(fields) {
           if (controller.signal.aborted) return;
           popup.current = null;
+          heldOrder.current = null;
           markPending(owner, true);
           setNotice("");
           if (!fields) { checkOrders(); return; }
           receipt.current = { fields, amount: order.amount };
           void verify();
         },
-        failure() { if (!controller.signal.aborted) setNotice(failedMessage); },
         dismiss(failed) {
           if (controller.signal.aborted) return;
+          releaseStock();
           active.current = null;
           popup.current = null;
           setPayment({ phase: "idle" });
-          setNotice(failed ? failedMessage : "Payment window closed. You can continue when ready.");
+          setNotice(failed ? failedMessage : Date.now() >= expires ? "Your reservation expired. Select Pay to check availability again." : "Payment window closed. You can continue when ready.");
         },
       });
       popup.current.open();
     } catch (cause) {
       if (controller.signal.aborted || receipt.current) return;
+      releaseStock();
       controller.abort();
       active.current = null;
       popup.current = null;
@@ -136,6 +153,10 @@ export function usePayment(owner: string, issue: (error: CheckoutError) => void,
         return;
       }
       setPayment({ phase: "idle" });
+      if (cause instanceof CheckoutError && ["STOCK_RESERVED", "HOLD_EXPIRED"].includes(cause.code)) {
+        setNotice(cause.message);
+        return;
+      }
       issue(cause instanceof CheckoutError ? cause : new CheckoutError("Could not open Razorpay. Please try again.", 0, "OPEN_FAILED"));
     }
   }

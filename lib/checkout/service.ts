@@ -1,3 +1,4 @@
+import type { BuyNow } from "./buy-now";
 import { gatewayOrder, orderUuid, paymentFields, type PaymentRequest, type PaymentResponse } from "./payment-contract";
 import { getProductImageUrl } from "@/lib/cart/domain";
 
@@ -17,7 +18,7 @@ export type OrderItem = { id: string; productId: string; canReview: boolean; has
 export type StatusEntry = { status: string; at: string };
 export type Cancellation = { reason: string; cancelledAt: string; actorRole: string };
 export type Refund = { status: string; simulated: boolean; amountPaise: number | null; refundedAt: string };
-export type Preview = { currency: "INR"; previewId: string; addressId: string; address: DeliveryAddress; items: OrderItem[]; subtotalPaise: number; shippingPaise: number; discountPaise: number; totalPaise: number };
+export type Preview = { cartItemIds?: string[]; buyNow?: BuyNow; currency: "INR"; previewId: string; addressId: string; address: DeliveryAddress; items: OrderItem[]; subtotalPaise: number; shippingPaise: number; discountPaise: number; totalPaise: number };
 export type Tracking = {
   provider: string; reference: string; trackingUrl: string; courierContactNumber: string;
   estimatedDeliveryDate: string; shippedAt: string; deliveredAt: string;
@@ -54,7 +55,7 @@ function parseItems(value: unknown): OrderItem[] {
     return {
       canReview: item.canReview === true && item.hasReviewed !== true && !!text(item.id ?? item.orderItemId),
       hasReviewed: item.hasReviewed === true, reviewStatus: text(item.reviewStatus),
-      productId: text(item.productId ?? product.id), id: text(item.id ?? item.orderItemId ?? item.productId) || String(index), name: text(item.name ?? item.productName ?? product.name) || "Product", sku: text(item.sku ?? product.sku),
+      productId: text(item.productId ?? product.productId ?? product.id), id: text(item.id ?? item.orderItemId ?? item.productId) || String(index), name: text(item.name ?? item.productName ?? product.name) || "Product", sku: text(item.sku ?? product.sku),
       size: text(item.size ?? product.size), quantity: quantity ?? 0,
       imageUrl: getProductImageUrl(text(item.imageUrl ?? product.imageUrl)),
       unitPricePaise: amount(item.unitPricePaise ?? item.unitPriceMinor ?? product.unitPriceMinor),
@@ -130,16 +131,41 @@ async function call(path: string, method: string, body?: unknown) {
 }
 
 export const checkoutService = {
-  preview: async (addressId: string) => {
-    const preview = parsePreview(await call("/api/checkout/preview", "POST", { addressId }));
+  preview: async (addressId: string, buyNow?: BuyNow, cartItemIds?: string[]) => {
+    const response = await call("/api/checkout/preview", "POST", { addressId, buyNow, cartItemIds });
+    const preview = parsePreview(response);
+    if (cartItemIds) {
+      const returned = new Set(preview.items.map(item => item.id));
+      if (preview.items.length !== cartItemIds.length || cartItemIds.some(id => !returned.has(id))) {
+        throw new CheckoutError("The preview does not match your selected items.", 409, "CHECKOUT_CHANGED");
+      }
+      preview.cartItemIds = cartItemIds;
+    }
+    if (buyNow) {
+      const item = preview.items[0];
+      const raw = entity(response, "preview").items as unknown[];
+      if (preview.items.length !== 1 || item.id !== buyNow.requestId || item.productId !== buyNow.productId ||
+          row(row(raw[0]).product).variantId !== buyNow.variantId || item.quantity !== buyNow.quantity) {
+        throw new CheckoutError("The preview does not match your selection. Please try again.", 409, "CHECKOUT_CHANGED");
+      }
+      preview.buyNow = buyNow;
+    }
     if (preview.addressId !== addressId) throw new CheckoutError("Select a valid address.", 400, "INVALID_ADDRESS_ID");
     return preview;
   },
-  createPayment: async ({ addressId, previewId }: PaymentRequest) => {
-    const { status, payload } = await send("/api/payments/razorpay/order", "POST", { addressId, previewId });
+  createPayment: async ({ addressId, previewId, buyNow, cartItemIds }: PaymentRequest & Pick<Preview, "buyNow" | "cartItemIds">) => {
+    const { status, payload } = await send("/api/payments/razorpay/order", "POST", { addressId, previewId, buyNow, cartItemIds });
     const order = gatewayOrder(payload);
     if (status !== 200 || !order) throw new CheckoutError("Payment service is temporarily unavailable. Please try again later.", 503, "GATEWAY_UNAVAILABLE");
     return order;
+  },
+  releasePayment: async (orderId: string) => {
+    // Best effort on page exit. Server expiry also covers a lost connection.
+    await fetch("/api/payments/razorpay/release", {
+      method: "POST", credentials: "same-origin", keepalive: true,
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ orderId }),
+      signal: AbortSignal.timeout(5000),
+    });
   },
   verifyPayment: async (response: PaymentResponse) => {
     const fields = paymentFields(response);

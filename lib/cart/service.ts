@@ -2,7 +2,7 @@ import { AuthError } from "@/lib/auth/client";
 import type { CartProduct } from "./domain";
 
 export type BackendCart = {
-  items: { id: string; quantity: number; product: CartProduct; lineTotalPaise: number; needsAttention: boolean }[];
+  items: { id: string; adjustedFrom?: number; quantity: number; product: CartProduct; lineTotalPaise: number; needsAttention: boolean }[];
   itemCount: number;
   subtotalPaise: number;
   currency: "INR";
@@ -26,7 +26,14 @@ async function call(path: string, method: string, body?: unknown): Promise<Backe
 }
 
 export const cartService = {
-  fetchCart: () => call("", "GET"),
+  async fetchCart() {
+    const cart = await call("", "GET");
+    const needsReduction = cart.items.some(line => {
+      const limit = line.product.availability?.maxQuantity;
+      return limit != null && limit > 0 && line.quantity > limit;
+    });
+    return needsReduction ? call("/sync", "POST", {}) : cart;
+  },
   addToCart: (productId: string, variantId: string | null, quantity: number) => call("/items", "POST", { productId, variantId, quantity }),
   updateQuantity: (id: string, quantity: number) => call(`/items/${encodeURIComponent(id)}`, "PATCH", { quantity }),
   removeFromCart: (id: string) => call(`/items/${encodeURIComponent(id)}`, "DELETE"),

@@ -98,7 +98,7 @@ export function AddressForm({ id }: { id?: string }) {
     lock.current = true; setBusy(true);
     try {
       const created = await createAddress(result.data);
-      if (returnTo === "/checkout") rememberCheckoutAddress(created.address.id);
+      if (returnTo.startsWith("/checkout?")) rememberCheckoutAddress(created.address.id);
       router.replace(returnTo);
     }
     catch (cause) {
@@ -108,7 +108,7 @@ export function AddressForm({ id }: { id?: string }) {
   }
 
   if (loading) return <BrandLoader />;
-  if (id && !current) return <><p role="alert" className="auth-error">{error || "Address not found."}</p><nav className="auth-links"><Link href={returnTo}>{returnTo === "/checkout" ? "Back to checkout" : "Back to addresses"}</Link></nav></>;
+  if (id && !current) return <><p role="alert" className="auth-error">{error || "Address not found."}</p><nav className="auth-links"><Link href={returnTo}>{returnTo.startsWith("/checkout?") ? "Back to checkout" : "Back to addresses"}</Link></nav></>;
 
   return <>
     {notice && <p className="auth-notice" role="status">{notice}</p>}
@@ -129,6 +129,6 @@ export function AddressForm({ id }: { id?: string }) {
       <button className="auth-button" type="submit" disabled={busy}>{busy ? "Please wait…" : "Save address"}</button>
     </form>
     <p role="alert" className="auth-error">{error}</p>
-    <nav className="auth-links" aria-label="Account options"><Link href={returnTo}>{returnTo === "/checkout" ? "Back to checkout" : "Back to addresses"}</Link></nav>
+    <nav className="auth-links" aria-label="Account options"><Link href={returnTo}>{returnTo.startsWith("/checkout?") ? "Back to checkout" : "Back to addresses"}</Link></nav>
   </>;
 }
