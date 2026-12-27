@@ -111,7 +111,17 @@ try {
   await visit('/account/orders');
   await wait("document.body.innerText.includes('LA-TEST')");
   assert.ok(refreshed);
+  order.address = {...address, addressLine1:'Street'.repeat(20)};
   await visit('/account/orders/'+id);
+  await wait('document.querySelector(".order-address")?.textContent.includes("Street".repeat(20))');
+  for (const width of [320, 375, 1280]) {
+    await b.viewport(width,900);
+    assert.ok(await b.evaluate(`(() => {
+      const address = document.querySelector('.order-address');
+      return address.scrollWidth <= address.clientWidth &&
+        address.parentElement.scrollWidth <= address.parentElement.clientWidth;
+    })()`), 'Delivery address should wrap at '+width+'px');
+  }
   await click('Cancel order');
   await b.evaluate("document.querySelector('textarea[name=reason]').value='Test only'");
   await click('Confirm cancellation');
