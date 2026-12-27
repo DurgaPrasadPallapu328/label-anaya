@@ -17,6 +17,6 @@ export function preparePurchase(product: Product, size: string, quantity: number
     unitPriceMinor: Math.round(product.price * 100),
     currency: "INR",
     imageUrl: product.images?.[0]?.src ?? product.image,
-    availability: { status: "available", ...(option?.maxQuantity !== undefined ? { maxQuantity: option.maxQuantity } : {}) },
+    availability: { status: "available", ...(option?.maxQuantity !== undefined ? { maxQuantity: option.maxQuantity, stockQuantity: option.maxQuantity } : {}) },
   };
 }

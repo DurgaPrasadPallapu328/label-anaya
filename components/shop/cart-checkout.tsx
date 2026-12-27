@@ -2,13 +2,15 @@
 
 import { VerificationReminder } from "@/components/auth/verification-reminder";
 import Link from "next/link";
+import { bagPath, checkoutPath } from "@/lib/checkout/buy-now";
+import type { CartLine } from "@/lib/cart/domain";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "@/components/auth/session-provider";
 import { listAddresses } from "@/lib/auth/client";
 import type { Address } from "@/lib/auth/types";
 import { cartActions, useCart } from "@/lib/cart/store";
-import { formatCartMoney, getCartQuantityLimit } from "@/lib/cart/domain";
+import { formatCartMoney, getCartQuantityLimit, getCartSubtotal } from "@/lib/cart/domain";
 import { checkoutService, CheckoutError, type Preview } from "@/lib/checkout/service";
 import { preferredCheckoutAddress, rememberCheckoutAddress } from "@/lib/checkout/address";
 import { CartProductImage } from "@/components/cart/cart-product-image";
@@ -20,7 +22,7 @@ import { usePayment } from "./use-payment";
 import { BrandLoader } from "@/components/ui/brand-loader";
 
 const typeLabel = { home: "Home", work: "Work", other: "Other" };
-const checkoutReturn = encodeURIComponent("/checkout");
+
 
 function addressText(address: Preview["address"]) {
   return <address className="not-italic"><strong>{address.recipientName}</strong>{address.lines.map((line, index) => <span key={index} className="block">{line}</span>)}{address.phone && <span className="block">{address.phone}</span>}</address>;
@@ -38,16 +40,33 @@ function SavedAddress({ address }: { address: Address }) {
   </>;
 }
 
-export function CartCheckout() {
+type CheckoutProps = { direct?: CartLine; cartItemIds?: string[] };
+
+export function CartCheckout({ direct, cartItemIds }: CheckoutProps) {
   const { user } = useSession();
-  return <Checkout key={user?.id ?? "guest"} />;
+  return <Checkout key={JSON.stringify([user?.id, direct, cartItemIds])} direct={direct} cartItemIds={cartItemIds} />;
 }
 
-function Checkout() {
+function Checkout({ direct, cartItemIds }: CheckoutProps) {
   const router = useRouter();
   const { user, status } = useSession();
   const userId = user?.id;
-  const cart = useCart();
+  const bag = useCart();
+  const buyNow = direct && {
+    requestId: direct.id, productId: direct.product.productId,
+    variantId: direct.product.variantId ?? null, quantity: direct.quantity,
+  };
+  const checkoutReturn = encodeURIComponent(buyNow ? checkoutPath(buyNow) : bagPath(cartItemIds));
+  const cart = useMemo(() => {
+    if (cartItemIds) {
+      const items = bag.items.filter(item => cartItemIds.includes(item.id));
+      return { ...bag, items, subtotalPaise: getCartSubtotal(items) };
+    }
+    return direct ? {
+      accountId: userId, hydrated: true, pending: false, error: "", items: [direct],
+      subtotalPaise: direct.product.unitPriceMinor * direct.quantity,
+    } : bag;
+  }, [direct, userId, bag, cartItemIds]);
   const [addresses, setAddresses] = useState<Address[] | null>(null);
   const [addressOwner, setAddressOwner] = useState("");
   const [addressId, setAddressId] = useState("");
@@ -71,15 +90,16 @@ function Checkout() {
   const paying = payment.phase !== "idle";
   const generation = useRef(0);
   const cartSignature = useMemo(() => JSON.stringify([cart.accountId, cart.items.map(item => [item.id, item.quantity, item.needsAttention]), cart.subtotalPaise]), [cart.accountId, cart.items, cart.subtotalPaise]);
-  const validCart = cart.hydrated && cart.items.length > 0 && !cart.items.some(item => item.needsAttention || item.quantity > getCartQuantityLimit(item.product));
+  const missingSelection = cartItemIds && cart.items.length !== cartItemIds.length;
+  const validCart = !missingSelection && cart.hydrated && cart.items.length > 0 && !cart.items.some(item => item.needsAttention || item.quantity > getCartQuantityLimit(item.product));
 
   useEffect(() => {
-    if (status === "guest") router.replace("/login?returnTo=%2Fcheckout");
-  }, [status, router]);
+    if (status === "guest") router.replace("/login?returnTo=" + checkoutReturn);
+  }, [status, router, checkoutReturn]);
   useEffect(() => {
     if (status !== "authenticated" || !userId) return;
     let cancelled = false;
-    void Promise.all([listAddresses(), cartActions.fetchCart()]).then(([result]) => {
+    void Promise.all([listAddresses(), direct ? undefined : cartActions.fetchCart()]).then(([result]) => {
       if (cancelled) return;
       setAddresses(result.addresses);
       setAddressOwner(userId!);
@@ -88,7 +108,7 @@ function Checkout() {
       rememberCheckoutAddress(nextId);
     }).catch(cause => { if (!cancelled) setError(cause instanceof Error ? cause.message : "Unable to load checkout. Please try again."); });
     return () => { cancelled = true; };
-  }, [status, userId, addressRefresh]);
+  }, [status, userId, addressRefresh, direct]);
   useLayoutEffect(() => {
     generation.current++;
   }, [addressId, cartSignature]);
@@ -122,7 +142,7 @@ function Checkout() {
     const version = ++generation.current;
     setBusy(true); setError(""); setPreview(null);
     try {
-      const result = await checkoutService.preview(addressId);
+      const result = await checkoutService.preview(addressId, buyNow, cartItemIds);
       if (generation.current === version) { setPreview(result); setPreviewSignature(cartSignature); }
     } catch (cause) {
       if (generation.current !== version) return;
@@ -164,7 +184,7 @@ function Checkout() {
         setReviewNotice("Your checkout changed. Please review the updated items and total before paying.");
         if (!fromPreview) {
           setBusy(true);
-          void cartActions.fetchCart().then(() => setRefreshPreview(true)).catch(() => {
+          void (direct ? Promise.resolve() : cartActions.fetchCart()).then(() => setRefreshPreview(true)).catch(() => {
             setBusy(false);
             setError("Unable to refresh your bag. Please review your cart.");
           });
@@ -173,7 +193,7 @@ function Checkout() {
       case "cart":
         setPreview(null);
         setError(cause.message);
-        void cartActions.fetchCart().catch(() => {});
+        if (!direct) void cartActions.fetchCart().catch(() => {});
         break;
       default:
         setError(cause.code === "GATEWAY_UNAVAILABLE" ? "Payment service is temporarily unavailable. Please try again later." :
@@ -226,9 +246,13 @@ function Checkout() {
   const loadingCheckout = !error && (visibleAddresses === null || cart.pending && !cart.items.length);
 
   return <section className="mx-auto max-w-4xl"><h1 className="mb-6 text-3xl text-olive">Checkout</h1>
+    {!direct && cart.items.map(item => item.adjustedFrom && getCartQuantityLimit(item.product) > 0 ?
+      <p key={item.id} role="status" className="mb-4 rounded-lg bg-peach p-4">
+        {item.product.name} {item.product.size} - Quantity updated from {item.adjustedFrom} to {item.quantity} due to limited stock. Please review the total before paying.
+      </p> : null)}
     {reviewNotice && <p role="status" className="mb-4 rounded-lg bg-peach p-4">{reviewNotice}</p>}
     {error && <p role="alert" className="mb-5 rounded-lg bg-peach p-4 text-red-800">{error}</p>}
-    {loadingCheckout ? <BrandLoader /> : !cart.items.length ? <p>Your cart is empty. <Link href="/shop" className="underline">Continue Shopping</Link></p> : !validCart ? <p role="alert">Your cart has unavailable items or insufficient stock. <CartDrawerButton className="underline">Review cart</CartDrawerButton>.</p> : step === "address" ? <>
+    {loadingCheckout ? <BrandLoader /> : missingSelection ? <p role="alert">Your selection changed. <CartDrawerButton className="underline">Review cart</CartDrawerButton></p> : !cart.items.length ? <p>Your cart is empty. <Link href="/shop" className="underline">Continue Shopping</Link></p> : !validCart ? <p role="alert">Your cart has unavailable items or insufficient stock. <CartDrawerButton className="underline">Review cart</CartDrawerButton>.</p> : step === "address" ? <>
       <section className="mb-6 rounded-xl bg-peach p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl text-olive">Delivery addresses</h2>
@@ -262,6 +286,7 @@ function Checkout() {
           <h2 className="text-xl text-olive">Payment</h2>
           <span className="rounded-full bg-peach px-3 py-1 text-sm text-olive">Razorpay &middot; Test Mode</span>
         </div>
+        <p className="mt-2 text-sm text-muted">When you select Pay, we hold your items for up to 5 minutes. Closing the payment window releases the hold.</p>
         <p className="mt-2 text-sm text-muted">Test payments only. No real money will be collected.</p>
         {notice && <p role="status" className="mt-3">{notice}</p>}
         {cart.error && <p role="alert">{cart.error}</p>}

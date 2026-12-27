@@ -1,10 +1,11 @@
+import { validBuyNow, validBagSelection } from "./buy-now";
 import { getUsersApiBaseUrl } from "@/api/endpoints";
 import { orderUuid, paymentFields, previewPattern, gatewayOrder } from "./payment-contract";
 import { sameOrigin, sessionCookieName } from "@/lib/auth/proxy";
 
 // Checkout and orders share the auth service's origin, but never expose its
 // bearer token to browser JavaScript.
-export async function handleCommerce(request: Request, resource: "payments/razorpay/order" | "payments/razorpay/verify" | "checkout/preview" | "orders" | `orders/${string}`, fetcher: typeof fetch = fetch) {
+export async function handleCommerce(request: Request, resource: "payments/razorpay/release" | "payments/razorpay/order" | "payments/razorpay/verify" | "checkout/preview" | "orders" | `orders/${string}`, fetcher: typeof fetch = fetch) {
   const method = request.method;
   const headers = new Headers({ "Cache-Control": "private, no-store", Vary: "Cookie", "Referrer-Policy": "no-referrer" });
   const respond = (body: unknown, status: number) => Response.json(body, { status, headers });
@@ -24,7 +25,11 @@ export async function handleCommerce(request: Request, resource: "payments/razor
       const input: unknown = JSON.parse(raw);
       if (!input || typeof input !== "object") return respond({ error: "Invalid request." }, 400);
       const row = input as Record<string, unknown>;
-      if (resource === "payments/razorpay/verify") {
+      if (resource === "payments/razorpay/release") {
+        if (typeof row.orderId !== "string" || !/^order_[A-Za-z0-9]+$/.test(row.orderId))
+          return respond({ error: "Invalid payment order." }, 400);
+        body = JSON.stringify({ orderId: row.orderId });
+      } else if (resource === "payments/razorpay/verify") {
         const fields = paymentFields(row);
         if (!fields) return respond({ code: "INVALID_PAYMENT", error: "Invalid payment response." }, 400);
         body = JSON.stringify(fields);
@@ -35,14 +40,18 @@ export async function handleCommerce(request: Request, resource: "payments/razor
           return respond({ error: "Provide a cancellation reason of 1 to 500 characters." }, 400);
         body = JSON.stringify({ reason: reason.trim(), expectedRevision });
       } else {
-        const { addressId, previewId } = row;
+        const { addressId, previewId, buyNow, cartItemIds } = row;
+        if (cartItemIds !== undefined && (buyNow !== undefined || !validBagSelection(cartItemIds)))
+          return respond({ error: "Select valid bag items." }, 400);
+        if (buyNow !== undefined && !validBuyNow(buyNow))
+          return respond({ error: "Invalid Buy Now selection." }, 400);
         if (typeof addressId !== "string" || !orderUuid.test(addressId))
           return respond({ code: "INVALID_ADDRESS_ID", error: "Select a valid delivery address." }, 400);
         if (resource === "payments/razorpay/order") {
           if (typeof previewId !== "string" || !previewPattern.test(previewId))
             return respond({ code: "INVALID_PREVIEW", error: "Refresh the checkout preview." }, 400);
-          body = JSON.stringify({ addressId, previewId });
-        } else body = JSON.stringify({ addressId });
+          body = JSON.stringify({ addressId, previewId, buyNow, cartItemIds });
+        } else body = JSON.stringify({ addressId, buyNow, cartItemIds });
       }
     } catch { return respond({ error: "Invalid JSON request." }, 400); }
   }

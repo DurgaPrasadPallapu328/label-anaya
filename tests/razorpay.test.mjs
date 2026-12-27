@@ -9,28 +9,29 @@ const { createCheckout, verifyWithBackoff, checkoutIssue } = require('../lib/che
 const { gatewayOrder, inr, refundMessages } = require('../lib/checkout/payment-contract.ts');
 const id = '550e8400-e29b-41d4-a716-446655440000';
 const order = { id, orderNumber:'LA-TEST', paymentMethod:'razorpay_test', paymentStatus:'paid', fulfillmentStatus:'processing', totalPaise:149900, currency:'INR' };
-const gateway = { keyId:'rzp_test_example',amount:149900,orderId:'order_example',currency:'INR',mode:'test' };
+const gateway = { keyId:'rzp_test_example',amount:149900,orderId:'order_example',currency:'INR',mode:'test',reservationSeconds:300 };
 const receipt = { razorpay_order_id:gateway.orderId, razorpay_payment_id:'pay_example', razorpay_signature:'b'.repeat(64) };
 const preview = { currency:'INR', totalPaise:149900, address:{phone:'12345'} };
 
 test('only INR test orders with integer amounts are accepted', () => {
   assert.equal(inr(149900),'₹1,499.00');
-  for (const change of [{mode:'live'},{keyId:'other'},{orderId:id},{currency:'USD'},{amount:1.5},{amount:0}]) {
+  for (const change of [{mode:'live'},{keyId:'other'},{orderId:id},{currency:'USD'},{amount:1.5},{amount:0},{reservationSeconds:0},{reservationSeconds:301}]) {
     assert.equal(gatewayOrder({...gateway,...change}),null);
   }
   assert.throws(() => createCheckout(null,{...gateway,amount:149901},preview,{},{}),{code:'CHECKOUT_CHANGED'});
 });
 
-test('popup forwards paise, keeps retry inside checkout and ignores duplicate callbacks and late dismissal', t => {
+test('popup forwards paise, limits payment time, stops retry on failure and ignores duplicate callbacks and late dismissal', t => {
   globalThis.window = {location:{origin:'http://localhost:3000'}};
   t.after(()=>{delete globalThis.window;});
   const events=[];
   class Gateway {
     constructor(options){this.options=options;}
+    close(){this.options.modal.ondismiss();}
     on(event,handler){assert.equal(event,'payment.failed');this.fail=handler;}
   }
   const open=()=>createCheckout(Gateway,gateway,preview,{firstName:'Test',email:'test@example.invalid'},{
-    verify:v=>events.push(v),dismiss:failed=>events.push(failed),failure:()=>events.push('failed'),
+    verify:v=>events.push(v),dismiss:failed=>events.push(failed),
   });
   const first=open();
   first.options.modal.ondismiss();
@@ -39,11 +40,18 @@ test('popup forwards paise, keeps retry inside checkout and ignores duplicate ca
   assert.equal(second.options.amount,149900);
   assert.equal(second.options.order_id,gateway.orderId);
   assert.equal(second.options.prefill.contact,preview.address.phone);
+  assert.equal(second.options.timeout,300);
+  assert.equal(second.options.retry.enabled,false);
   second.fail();
   second.options.handler({...receipt,extra:1});
   second.options.handler(receipt);
   second.options.modal.ondismiss();
-  assert.deepEqual(events,[false,'failed',receipt]);
+  assert.deepEqual(events,[false,true]);
+  const retry=open();
+  retry.options.handler(receipt);
+  retry.options.handler(receipt);
+  retry.options.modal.ondismiss();
+  assert.deepEqual(events,[false,true,receipt]);
   open().options.handler({...receipt,razorpay_order_id:'order_wrong'});
   assert.equal(events.at(-1),null);
 });
