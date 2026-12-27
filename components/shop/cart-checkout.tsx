@@ -245,7 +245,7 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
   const addHref = `/account/addresses/new?returnTo=${checkoutReturn}`;
   const loadingCheckout = !error && (visibleAddresses === null || cart.pending && !cart.items.length);
 
-  return <section className="mx-auto max-w-4xl"><h1 className="mb-6 text-3xl text-olive">Checkout</h1>
+  return <section className="mx-auto min-w-0 max-w-4xl wrap-anywhere"><h1 className="mb-6 text-3xl text-olive">Checkout</h1>
     {!direct && cart.items.map(item => item.adjustedFrom && getCartQuantityLimit(item.product) > 0 ?
       <p key={item.id} role="status" className="mb-4 rounded-lg bg-peach p-4">
         {item.product.name} {item.product.size} - Quantity updated from {item.adjustedFrom} to {item.quantity} due to limited stock. Please review the total before paying.
@@ -253,7 +253,7 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
     {reviewNotice && <p role="status" className="mb-4 rounded-lg bg-peach p-4">{reviewNotice}</p>}
     {error && <p role="alert" className="mb-5 rounded-lg bg-peach p-4 text-red-800">{error}</p>}
     {loadingCheckout ? <BrandLoader /> : missingSelection ? <p role="alert">Your selection changed. <CartDrawerButton className="underline">Review cart</CartDrawerButton></p> : !cart.items.length ? <p>Your cart is empty. <Link href="/shop" className="underline">Continue Shopping</Link></p> : !validCart ? <p role="alert">Your cart has unavailable items or insufficient stock. <CartDrawerButton className="underline">Review cart</CartDrawerButton>.</p> : step === "address" ? <>
-      <section className="mb-6 rounded-xl bg-peach p-5">
+      <section className="mb-6 rounded-xl bg-peach p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl text-olive">Delivery addresses</h2>
           <Link href={addHref} className="inline-flex min-h-11 items-center rounded-md bg-olive px-4 text-white">Add new address</Link>
@@ -261,8 +261,8 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
         {!visibleAddresses?.length ? <p>Add a delivery address to continue.</p> : <fieldset>
           <legend className="sr-only">Choose a delivery address</legend>
           <ul className="space-y-4">{visibleAddresses.map(address => <li key={address.id} className="rounded-xl border border-olive/20 bg-cream p-4">
-            <div className="flex items-start justify-between gap-3">
-              <label className="flex min-w-0 flex-1 cursor-pointer gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
+              <label className="flex min-w-0 flex-1 basis-48 cursor-pointer sm:basis-0 gap-3">
                 <input type="radio" name="checkout-address" value={address.id} checked={addressId === address.id} onChange={() => chooseAddress(address.id)} className="mt-1 size-4 accent-olive" />
                 <span className="min-w-0"><SavedAddress address={address} /></span>
               </label>
@@ -274,14 +274,14 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
       <button type="button" disabled={!addressId || !visibleAddresses?.length || busy || paying || cart.pending} onClick={goToPreview} className="min-h-12 rounded-md bg-olive px-6 text-white disabled:opacity-50">Next</button>
     </> : <>
       {!currentPreview && !needsVerification && !busy && !paying && <button type="button" disabled={!addressId || busy} onClick={() => void loadPreview()} className="mb-5 min-h-12 rounded-md bg-olive px-6 text-white disabled:opacity-50">{busy ? "Preparing preview…" : "Try again"}</button>}
-      <section className="rounded-xl bg-peach p-5"><h2 className="mb-3 text-xl text-olive">Order preview</h2><ul className="space-y-4">{review.items.map(item => <li key={item.id} className="flex gap-4 border-t border-olive/20 pt-4 first:border-t-0 first:pt-0"><div className="w-24 shrink-0"><CartProductImage imageUrl={item.imageUrl} name={item.name} /></div><div><strong>{item.name}</strong>{item.size && <p>Size: {item.size}</p>}<p>Quantity: {item.quantity}</p>{item.unitPricePaise !== null && <p>Unit price: {formatCartMoney(item.unitPricePaise)}</p>}{item.lineTotalPaise !== null && <p>Line total: {formatCartMoney(item.lineTotalPaise)}</p>}</div></li>)}</ul><dl className="mt-5 space-y-2 border-t border-olive/20 pt-4"><div className="flex justify-between"><dt>Subtotal</dt><dd>{formatCartMoney(review.subtotalPaise)}</dd></div>{currentPreview ? <><div className="flex justify-between"><dt>Shipping</dt><dd>{formatCartMoney(currentPreview.shippingPaise)}</dd></div><div className="flex justify-between"><dt>Discount</dt><dd>-{formatCartMoney(currentPreview.discountPaise)}</dd></div><div className="flex justify-between text-xl font-semibold"><dt>Final total</dt><dd>{inr(currentPreview.totalPaise)}</dd></div></> : <div><dt className="sr-only">Final total</dt><dd>{needsVerification ? "Shipping, discounts and final total will be confirmed after email verification." : busy ? "Confirming final total..." : "Refresh the preview to confirm your total."}</dd></div>}</dl></section>
-      <section className="mt-6 rounded-xl bg-peach p-5"><h2 className="mb-3 text-xl text-olive">Deliver to</h2>{currentPreview ? addressText(currentPreview.address) : selected && <SavedAddress address={selected} />}</section>
+      <section className="rounded-xl bg-peach p-4 sm:p-5"><h2 className="mb-3 text-xl text-olive">Order preview</h2><ul className="space-y-4">{review.items.map(item => <li key={item.id} className="flex gap-3 sm:gap-4 border-t border-olive/20 pt-4 first:border-t-0 first:pt-0"><div className="w-16 shrink-0 sm:w-24"><CartProductImage imageUrl={item.imageUrl} name={item.name} /></div><div className="min-w-0"><strong>{item.name}</strong>{item.size && <p>Size: {item.size}</p>}<p>Quantity: {item.quantity}</p>{item.unitPricePaise !== null && <p>Unit price: {formatCartMoney(item.unitPricePaise)}</p>}{item.lineTotalPaise !== null && <p>Line total: {formatCartMoney(item.lineTotalPaise)}</p>}</div></li>)}</ul><dl className="mt-5 space-y-2 border-t border-olive/20 pt-4"><div className="flex justify-between"><dt>Subtotal</dt><dd>{formatCartMoney(review.subtotalPaise)}</dd></div>{currentPreview ? <><div className="flex justify-between"><dt>Shipping</dt><dd>{formatCartMoney(currentPreview.shippingPaise)}</dd></div><div className="flex justify-between"><dt>Discount</dt><dd>-{formatCartMoney(currentPreview.discountPaise)}</dd></div><div className="flex justify-between text-xl font-semibold"><dt>Final total</dt><dd>{inr(currentPreview.totalPaise)}</dd></div></> : <div><dt className="sr-only">Final total</dt><dd>{needsVerification ? "Shipping, discounts and final total will be confirmed after email verification." : busy ? "Confirming final total..." : "Refresh the preview to confirm your total."}</dd></div>}</dl></section>
+      <section className="mt-6 rounded-xl bg-peach p-4 sm:p-5"><h2 className="mb-3 text-xl text-olive">Deliver to</h2>{currentPreview ? addressText(currentPreview.address) : selected && <SavedAddress address={selected} />}</section>
       {needsVerification ? <VerificationReminder key={user.id} checkout={!verificationRequired} required={verificationRequired} onVerified={() => {
         setVerificationRequired(false);
         setJustVerified(true);
         void loadPreview();
-      }} /> : justVerified && <p role="status" className="mt-6 rounded-xl bg-peach p-5 text-green-800">Your email has been verified. You can proceed to checkout.</p>}
-      <section className="my-6 rounded-xl border border-olive/15 bg-cream p-5">
+      }} /> : justVerified && <p role="status" className="mt-6 rounded-xl bg-peach p-4 sm:p-5 text-green-800">Your email has been verified. You can proceed to checkout.</p>}
+      <section className="my-6 rounded-xl border border-olive/15 bg-cream p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl text-olive">Payment</h2>
           <span className="rounded-full bg-peach px-3 py-1 text-sm text-olive">Razorpay &middot; Test Mode</span>
