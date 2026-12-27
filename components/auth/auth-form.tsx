@@ -131,10 +131,9 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
     </form>}
     <p role="alert" className="auth-error">{error}</p>
     {invalidLink && <p className="auth-help">This link may have expired or already been used. Sign in and request a fresh verification email from My Account.</p>}
-    {action !== "login" && action !== "register" && <nav className="auth-links" aria-label="Account options">
+    {action !== "login" && action !== "register" && action !== "change-password" && <nav className="auth-links" aria-label="Account options">
       <Link href={`/login${returnTo}`}>Sign in</Link>
       {action === "verify-email" && <Link href="/account">My Account / resend verification</Link>}
-      {action === "change-password" && <Link href="/account">My Account</Link>}
     </nav>}
   </>;
 }

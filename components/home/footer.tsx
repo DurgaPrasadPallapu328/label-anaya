@@ -15,7 +15,7 @@ const groups = [
   {
     title: "My account",
     links: [
-      { name: "My profile", href: "/account/profile" },
+      { name: "My profile", href: "/account" },
       { name: "My orders", href: "/account/orders" },
       { name: "Saved addresses", href: "/account/addresses" },
       { name: "Wishlist", href: "/wishlist" },
