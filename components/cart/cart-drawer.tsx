@@ -45,7 +45,7 @@ function ResumeBag() {
 
 export function CartDrawer() {
   const { items, hydrated, persistent, itemCount, subtotalPaise, pending, error, accountId } = useCart();
-  const { user } = useSession();
+  const { user, status } = useSession();
   const panel = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const productList = useRef<HTMLDivElement>(null);
@@ -78,7 +78,7 @@ export function CartDrawer() {
   }
 
   return <>
-    {user && accountId === user.id && hydrated && !pending && (
+    {hydrated && !pending && (user ? accountId === user.id : status !== "loading") && (
       <Suspense fallback={null}><ResumeBag /></Suspense>
     )}
     <dialog ref={panel} className={styles.drawer} aria-labelledby={titleId} onClick={(event) => { if (event.target === event.currentTarget) panel.current?.close(); }} onClose={() => {
@@ -90,9 +90,15 @@ export function CartDrawer() {
         <div ref={productList} className={styles.products}>
           {!hydrated ? <p role="status">Loading your bag…</p> : !items.length ? <div className={styles.empty}><Icon name="bag" /><h3>Your bag is empty</h3><p>Explore our collection and find something you love.</p><Link href="/#category-heading" className={styles.primary} onClick={() => panel.current?.close()}>Continue Shopping</Link></div> : <ul aria-label="Items in your bag">{items.map((item) => {
             const limit = getCartQuantityLimit(item.product);
+            const { slug, size, name } = item.product;
+            const href = slug ? `/products/${encodeURIComponent(slug)}${size ? `?bagSize=${encodeURIComponent(size)}` : ""}` : null;
+            const image = <CartProductImage imageUrl={item.product.imageUrl} name={name} />;
+            const closeBag = () => panel.current?.close();
             return <li key={item.id} className={styles.item}>
-              <CartProductImage imageUrl={item.product.imageUrl} name={item.product.name} />
-              <div className={styles.details}><h3>{item.product.name}</h3>{item.product.size && <p className={styles.size}>Size: {item.product.size}</p>}<p className={styles.price}>{formatCartMoney(item.product.unitPriceMinor)}</p>
+              {href ? <Link className="cart-drawer-photo" href={href} onClick={closeBag} aria-label={name}>{image}</Link> : image}
+              <div className={styles.details}>
+                <h3>{href ? <Link href={href} onClick={closeBag}>{name}</Link> : name}</h3>
+                {size && <p className={styles.size}>Size: {size}</p>}<p className={styles.price}>{formatCartMoney(item.product.unitPriceMinor)}</p>
                 {limit === 0 ? <p className={styles.size}>Currently unavailable</p> : item.quantity > limit && <p className={styles.size}>Please reduce quantity to {limit}.</p>}
                 <div className={styles.actions}><div className={styles.quantity} role="group" aria-label={`Quantity for ${item.product.name}, size ${item.product.size ?? "one size"}`}><button type="button" disabled={pending || item.quantity <= 1 || limit === 0} aria-label={`Decrease quantity for ${item.product.name}`} onClick={() => void cartActions.setQuantity(item.id, item.quantity - 1).catch(() => {})}><Icon name="minus" /></button><output aria-label={`Current quantity for ${item.product.name}`}>{item.quantity}</output><button type="button" disabled={pending || item.quantity >= limit} aria-label={`Increase quantity for ${item.product.name}`} onClick={() => void cartActions.setQuantity(item.id, item.quantity + 1).catch(() => {})}><Icon name="plus" /></button></div><button type="button" className="icon-button" aria-label={`Remove ${item.product.name}, size ${item.product.size ?? "one size"}`} onClick={(event) => { removeTrigger.current = event.currentTarget; setPendingRemoval(item.id); }}><Icon name="trash" /></button></div>
               </div>

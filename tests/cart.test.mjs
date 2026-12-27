@@ -5,7 +5,6 @@ import {
   getCartItemCount, getProductImageUrl, getCartQuantityLimit, formatCartMoney,
 } from '../lib/cart/domain.ts';
 import { buildCheckoutRequest } from '../lib/cart/checkout.ts';
-import { getDemoCartProduct } from '../lib/cart/dev-fixture.ts';
 
 const product = {
   productId: 'demo-sage-kurti', variantId: null, name: 'Sage A-Line Kurti Set',
@@ -105,14 +104,4 @@ test('checkout sends identity and quantity only, never locally stored prices or 
   assert.throws(() => buildCheckoutRequest([]), /empty/);
   assert.throws(() => buildCheckoutRequest([{ ...line, quantity: -1 }]), /invalid/);
   assert.throws(() => buildCheckoutRequest([{ ...line, quantity: Infinity }]), /invalid/);
-});
-
-test('the demo fixture cannot be requested in production', () => {
-  const original = process.env.NODE_ENV;
-  process.env.NODE_ENV = 'production';
-  try { assert.throws(() => getDemoCartProduct(), /development-only/); }
-  finally {
-    if (original === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = original;
-  }
 });

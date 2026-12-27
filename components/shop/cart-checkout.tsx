@@ -12,6 +12,7 @@ import { formatCartMoney, getCartQuantityLimit } from "@/lib/cart/domain";
 import { checkoutService, CheckoutError, type Preview } from "@/lib/checkout/service";
 import { preferredCheckoutAddress, rememberCheckoutAddress } from "@/lib/checkout/address";
 import { CartProductImage } from "@/components/cart/cart-product-image";
+import { CartDrawerButton } from "@/components/cart/cart-bag-link";
 import { inr, orderUuid, previewPattern } from "@/lib/checkout/payment-contract";
 import { checkoutIssue } from "@/lib/checkout/razorpay";
 import { PaymentResult } from "./payment-result";
@@ -227,7 +228,7 @@ function Checkout() {
   return <section className="mx-auto max-w-4xl"><h1 className="mb-6 text-3xl text-olive">Checkout</h1>
     {reviewNotice && <p role="status" className="mb-4 rounded-lg bg-peach p-4">{reviewNotice}</p>}
     {error && <p role="alert" className="mb-5 rounded-lg bg-peach p-4 text-red-800">{error}</p>}
-    {loadingCheckout ? <BrandLoader /> : !cart.items.length ? <p>Your cart is empty. <Link href="/shop" className="underline">Continue Shopping</Link></p> : !validCart ? <p role="alert">Your cart has unavailable items or insufficient stock. <Link href="/cart" className="underline">Review cart</Link>.</p> : step === "address" ? <>
+    {loadingCheckout ? <BrandLoader /> : !cart.items.length ? <p>Your cart is empty. <Link href="/shop" className="underline">Continue Shopping</Link></p> : !validCart ? <p role="alert">Your cart has unavailable items or insufficient stock. <CartDrawerButton className="underline">Review cart</CartDrawerButton>.</p> : step === "address" ? <>
       <section className="mb-6 rounded-xl bg-peach p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl text-olive">Delivery addresses</h2>

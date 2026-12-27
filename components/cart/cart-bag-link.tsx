@@ -5,6 +5,14 @@ import { Icon } from "@/components/ui/icon";
 import { useCart } from "@/lib/cart/store";
 import { useCartBadge } from "@/lib/cart/badge";
 
+export function CartDrawerButton({ children, className }: { children: string; className: string }) {
+  return (
+    <button type="button" aria-haspopup="dialog" className={className} onClick={(event) => openCartDrawer(event.currentTarget)}>
+      {children}
+    </button>
+  );
+}
+
 export function CartBagLink() {
   const { itemCount } = useCart();
   const count = useCartBadge(itemCount);

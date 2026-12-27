@@ -42,7 +42,7 @@ components/
   auth/                 # Accessible forms, session provider, navigation and account UI
   home/                 # Header, menus, search, hero, categories, branding
   shop/                 # Product cards/gallery/purchase, wishlist, demo checkout
-  cart/                 # Cart page/drawer, removal dialog, cart animation hook
+  cart/                 # Cart drawer, removal dialog, cart animation hook
   ui/                   # Icons, branded loaders, floating social controls
 api/                    # Server-side requests to the separate backend
   endpoints.ts          # Backend URLs
@@ -73,7 +73,7 @@ Catalog reads use the configured backend. Cart and wishlist persistence remain l
 | `/shop/[category]` | Category lookup and product filtering by slug | Backend |
 | `/products/[slug]` | Gallery, pricing, sizes, product facts, related products | Backend with local purchase controls |
 | `/wishlist` | Saved products, heart-based removal, empty state | Working locally |
-| `/cart` | Items, quantity changes, confirmed removal, summary, Continue Shopping | Working locally; checkout disabled |
+| Shopping bag | Shared sidebar with quantity, removal and checkout controls | Old cart links open the sidebar on the homepage |
 | `/login` | Customer sign-in, safe return path, recovery/register links | Backend |
 | `/register` | Registration, local confirmation, verification delivery status | Backend |
 | `/account` | Protected read-only profile, verification reminder/resend, logout | Backend |
@@ -95,7 +95,7 @@ Category pages validate navigation slugs against the backend. Collections withou
 
 <a id="shopping-cart--implementation-and-user-experience"></a>
 
-**Cart & bag — working locally.** Add to Cart needs no login, merges matching product/size variants, and keeps different sizes separate. The header bag opens the shared modal drawer; `/cart` provides the full responsive page. Both support quantity changes, removal confirmation, empty/loading states, image fallbacks, and subtotal/count updates. Cancellation preserves the selected line; confirmation removes only that line. Totals use integer paise and exclude shipping, displayed as “At checkout.” Continue Shopping sits in the cart heading row and links to the homepage categories. Proceed to Checkout is unavailable in both cart views. Development mode adds an explicit **Add demo item** control; production excludes it.
+**Shopping bag.** The storefront uses one shared drawer. Customers can add items as guests, adjust quantities, confirm removal and review the estimated total. Checkout prompts guests to sign in. See [cart behavior](docs/pages/cart.md).
 
 **Wishlist — working locally.** Product-card hearts toggle saved products; the wishlist page shows their count, allows removal, and provides an Explore Collection link when empty. No account is required.
 

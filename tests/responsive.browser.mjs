@@ -193,7 +193,7 @@ try {
   await wait('document.querySelectorAll(".product-grid>li").length === 4');
   await evaluate(`sessionStorage.setItem('responsive-support', JSON.stringify([...document.querySelectorAll('.floating-social-button')].map(e=>[e.href,e.target,e.rel,e.ariaLabel])))`);
   if (!process.argv.includes('--interactions-only')) {
-  for (const route of ['/', '/shop', '/shop/kurtis', '/shop/co-ord-sets', '/shop/dresses', '/shop/ethnic-wear', '/shop/western-wear', '/products/responsive-kurtis', '/wishlist', '/cart', '/checkout', '/login']) {
+  for (const route of ['/', '/shop', '/shop/kurtis', '/shop/co-ord-sets', '/shop/dresses', '/shop/ethnic-wear', '/shop/western-wear', '/products/responsive-kurtis', '/wishlist', '/checkout', '/login']) {
     await navigate(route);
     if (route === '/') await pause(3000); // Capture the completed brand reveal.
     for (const width of widths) {
@@ -297,16 +297,26 @@ try {
   await click('.product-grid li:first-child article>button');
   await wait('!!document.querySelector(".wishlist-empty")');
   await navigate('/cart');
-  await wait('!!document.querySelector(".cart-quantity-control")');
-  for (const width of widths) { await browser.viewport(width); await layout(`populated cart ${width}`); }
-  await click('.cart-quantity-control button:last-child');
-  await check('document.querySelector(".cart-quantity-control output").textContent === "3"', 'Cart page quantity');
-  await check('document.querySelector(".cart-checkout-button").matches(":disabled,[aria-disabled=true]")', 'Cart checkout remains disabled');
-  await click('.cart-remove'); await wait('!!document.querySelector(".cart-removal-dialog[open]")');
-  await click('.cart-removal-confirm'); await wait('!!document.querySelector(".cart-empty")');
-  await click('.cart-continue'); await wait('location.pathname === "/" && !document.querySelector(".anaya-loading-screen")');
-  report.interactions.push('Wishlist save/page/remove/empty state; populated cart matrix, quantity/count, checkout disabled, confirmed removal, Continue Shopping');
-  console.log('Wishlist and cart page passed');
+  await wait('location.pathname === "/" && !location.search && document.querySelector(".cart-drawer-panel")?.open');
+  for (const width of widths) { await browser.viewport(width); await layout(`populated bag ${width}`); }
+  for (const link of ['.cart-drawer-photo', '.cart-drawer-details h3 a']) {
+    await click(link);
+    await wait('location.pathname === "/products/responsive-kurtis" && !location.search && !document.querySelector(".cart-drawer-panel").open && document.querySelector("input[value=M]:checked")');
+    await click('input[value="S"]');
+    await click('[data-cart-flight-target]');
+    await wait('document.querySelector(".cart-drawer-panel").open');
+    await check('document.querySelector(".cart-drawer-quantity output").textContent === "2"', 'Product navigation preserves bag quantity');
+  }
+  await click('.cart-drawer-quantity button:last-child');
+  await check('document.querySelector(".cart-drawer-quantity output").textContent === "3"', 'Bag quantity');
+  await click('.cart-drawer-actions>.icon-button');
+  await wait('!!document.querySelector(".cart-removal-dialog[open]")');
+  await click('.cart-removal-confirm');
+  await wait('!!document.querySelector(".cart-drawer-empty")');
+  await click('.cart-drawer-empty a');
+  await wait('!document.querySelector(".cart-drawer-panel").open');
+  report.interactions.push('Wishlist, bag redirect, responsive drawer, quantity, confirmed removal and Continue Shopping');
+  console.log('Wishlist and bag passed');
 
   await navigate('/products/responsive-kurtis'); await browser.viewport(1024,768);
   await click('input[value="S"]'); await click('button[value="buy-now"]');

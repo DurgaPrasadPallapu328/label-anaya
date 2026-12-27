@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import { useSizeGuide } from "./size-guide";
 import { Icon } from "@/components/ui/icon";
 import { safeReturnTo } from "@/lib/auth/validation";
@@ -13,6 +14,22 @@ import { cartActions, useCart } from "@/lib/cart/store";
 import { MAX_CART_LINES, MAX_CART_QUANTITY, getProductKey, getCartQuantityLimit } from "@/lib/cart/domain";
 import { buildCheckoutRequest } from "@/lib/cart/checkout";
 import { useSession } from "@/components/auth/session-provider";
+
+function BagSizeSelection({ product }: { product: Product }) {
+  const search = useSearchParams();
+  const { setSize } = useSizeGuide();
+  useEffect(() => {
+    const page = new URL(window.location.href);
+    const size = search.get("bagSize");
+    if (!size || page.searchParams.get("bagSize") !== size || page.pathname !== `/products/${encodeURIComponent(product.slug)}`) return;
+    page.searchParams.delete("bagSize");
+    window.history.replaceState(null, "", page.href);
+    if (product.sizes?.some(option => option.size === size && option.enabled && option.maxQuantity !== 0)) {
+      setSize(size);
+    }
+  }, [product, search, setSize]);
+  return null;
+}
 
 export function ProductPurchase({ product }: { product: Product }) {
   const id = useId();
@@ -90,6 +107,7 @@ export function ProductPurchase({ product }: { product: Product }) {
   if (product.available === false || product.sizes?.length && !product.sizes.some(option => option.enabled)) return <p role="status">Currently unavailable</p>;
 
   return <form onSubmit={purchase} noValidate className="mt-6 space-y-5" aria-describedby={`${id}-status`}>
+    <Suspense fallback={null}><BagSizeSelection product={product} /></Suspense>
     {!!product.sizes?.length && <fieldset><legend className="w-full"><span className="mb-2 flex items-center justify-between text-lg">Size<button type="button" aria-haspopup="dialog" onClick={openGuide} className="inline-flex min-h-11 items-center gap-2 text-base text-olive underline underline-offset-4"><Icon name="tape" className="size-5" />Size Chart</button></span></legend><div className="flex flex-wrap gap-3">{product.sizes.map((option) => { const unavailable = !option.enabled || option.maxQuantity === 0; return <label key={option.size} className={`flex min-h-12 min-w-12 items-center justify-center rounded-md border px-3 ${size === option.size ? "border-olive bg-olive text-white" : "border-olive/40"} ${unavailable ? "size-option-unavailable" : "cursor-pointer"}`}><input type="radio" name="size" value={option.size} checked={size === option.size} disabled={unavailable} aria-label={unavailable ? `${option.size}, out of stock` : option.size} onChange={() => setSize(option.size)} className="mr-2 accent-olive" />{option.size}</label>; })}</div></fieldset>}
     <div><label htmlFor={`${id}-quantity`} className="mb-2 block text-lg">Quantity</label><div className="inline-flex items-center rounded-md border border-olive/40"><button type="button" aria-label="Decrease quantity" disabled={Number(quantity) <= 1 || !Number.isFinite(Number(quantity))} onClick={() => setQuantity(String(Math.max(1, Number(quantity) - 1)))} className="min-h-12 min-w-12 text-xl disabled:opacity-40">−</button><input id={`${id}-quantity`} name="quantity" type="number" min="1" max={limit} step="1" value={quantity} onChange={(event) => setQuantity(event.target.value)} className="min-h-12 w-16 bg-cream text-center text-lg" /><button type="button" aria-label="Increase quantity" disabled={Number(quantity) >= limit || !Number.isFinite(Number(quantity))} onClick={() => setQuantity(String(Math.min(limit, Math.max(1, Number(quantity) + 1))))} className="min-h-12 min-w-12 text-xl disabled:opacity-40">+</button></div></div>
     <div className="grid grid-cols-2 gap-3"><button type="submit" value="cart" disabled={busy} className="min-h-12 whitespace-nowrap rounded-md bg-olive px-2 py-3 text-white hover:bg-olive-dark disabled:opacity-50">{busy ? "Adding…" : "Add to Cart"}</button><button type="submit" value="buy-now" disabled={busy} className="min-h-12 whitespace-nowrap rounded-md bg-[#6a4738] px-2 py-3 text-white hover:bg-[#523629] disabled:opacity-50">Buy Now</button></div>

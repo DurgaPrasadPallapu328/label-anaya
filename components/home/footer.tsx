@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { CartDrawerButton } from "@/components/cart/cart-bag-link";
 import { navigationCategories } from "@/lib/categories";
 import { getWhatsAppUrl } from "@/lib/whatsapp";
 
@@ -18,7 +19,7 @@ const groups = [
       { name: "My orders", href: "/account/orders" },
       { name: "Saved addresses", href: "/account/addresses" },
       { name: "Wishlist", href: "/wishlist" },
-      { name: "Shopping bag", href: "/cart" },
+      { name: "Shopping bag", href: null },
     ],
   },
 ];
@@ -51,8 +52,9 @@ export async function Footer() {
               <h2 className={heading}>{title}</h2>
               <ul>
                 {links.map(({ name, href }) => (
-                  <li key={href}>
-                    <Link className="inline-block py-1.5" href={href}>{name}</Link>
+                  <li key={href ?? name}>
+                    {href ? <Link className="inline-block py-1.5" href={href}>{name}</Link> :
+                      <CartDrawerButton className="inline-block py-1.5">{name}</CartDrawerButton>}
                   </li>
                 ))}
               </ul>
