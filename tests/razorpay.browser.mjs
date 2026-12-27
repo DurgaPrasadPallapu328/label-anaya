@@ -83,6 +83,11 @@ try {
   await visit('/checkout?source=bag&items='+id);
   await click('Next');
   await wait(button('Pay '));
+  for(const [width,height] of [[320,568],[375,667],[768,1024],[1280,800]]){
+    await b.viewport(width,height);
+    assert.ok(await b.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Checkout width '+width);
+  }
+  await b.viewport(375,667);
   assert.equal(creates,0);
   await click('Pay ');
   await wait("document.body.innerText.includes('temporarily reserved')");
@@ -147,6 +152,20 @@ try {
   assert.equal(await b.evaluate('Boolean('+button('Pay ')+')'),false);
   assert.equal(creates,3);
   assert.equal(legacy,0);
+  order.fulfillmentStatus='Delivered';
+  order.items=[{...cart.items[0],canReview:true}];
+  await visit('/account/orders/'+id);
+  await click('Write a Review');
+  for(const [width,height] of [[320,568],[375,667],[768,1024],[1280,800]]){
+    await b.viewport(width,height);
+    assert.ok(await b.evaluate(`(() => {
+      const d=document.querySelector('dialog[open]');
+      const submit=d.querySelector('button[type=submit]');
+      submit.scrollIntoView({block:'end',behavior:'instant'});
+      return d.scrollWidth<=d.clientWidth && d.getBoundingClientRect().bottom<=innerHeight &&
+        submit.getBoundingClientRect().bottom<=innerHeight && d.querySelector('button').getBoundingClientRect().top>=0;
+    })()`), 'Review form width '+width);
+  }
   console.log('Checkout, retry, duplicate callbacks, delayed capture, cart refresh, orders and cancellation passed');
 } catch(error) {
   console.error([...requests],await b.evaluate('document.body.innerText.slice(0,650)'));

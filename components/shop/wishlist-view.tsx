@@ -55,9 +55,9 @@ export function WishlistView() {
     : items.filter(item => ids.has(item.productId)).map(item => ({ id: item.productId, product: fromSaved(item) }));
   return <>
     <div className="mb-5 flex flex-wrap items-center gap-x-5 text-olive">
-      <h2 className="mr-auto text-2xl">Wishlist ({ids.size})</h2>
+      {/* <h2 className="mr-auto text-2xl">Wishlist ({ids.size})</h2> */}
       <Link className="py-3 underline" href="/shop">Continue Shopping</Link>
-      <button disabled={busy} className="hidden py-3 underline lg:inline" onClick={() => { if (window.confirm("Remove all products from your wishlist?")) void clearWishlist(); }}>Clear Wishlist</button>
+      {/* <button disabled={busy} className="hidden py-3 underline lg:inline" onClick={() => { if (window.confirm("Remove all products from your wishlist?")) void clearWishlist(); }}>Clear Wishlist</button> */}
     </div>
     <ul className="product-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
       {saved.map(({ id, product }) => <li key={id}>{product ? <ProductCard product={product} /> :

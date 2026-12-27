@@ -6,6 +6,7 @@ type Options = {
   key: string; amount: number; currency: "INR"; order_id: string;
   name: string; description: string; image: string;
   theme: { color: string };
+  config?: { display: { preferences: { show_default_blocks: boolean } } };
   prefill: { name: string; email: string; contact?: string };
   handler: (response: PaymentResponse) => void;
   timeout: number; retry: { enabled: boolean };
@@ -57,6 +58,9 @@ export function createCheckout(Razorpay: Constructor, order: GatewayOrder, previ
     name: "Label Anaya", description: "Label Anaya Order Payment",
     image: new URL("/images/Anaya-logo.jpg", window.location.origin).href,
     theme: { color: "#4B5320" },
+    ...(window.matchMedia?.("(max-width: 767px)").matches && {
+      config: { display: { preferences: { show_default_blocks: true } } },
+    }),
     prefill: {
       name: [user.firstName, user.lastName].filter(Boolean).join(" "),
       email: user.email, contact: preview.address.phone || user.phone || undefined,

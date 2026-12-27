@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 // Use an already installed browser and Node's WebSocket; no test dependencies.
-export async function launchBrowser({ nativeZoom = false } = {}) {
+export async function launchBrowser({ nativeZoom = false, visible = false } = {}) {
   const executable = [process.env.CHROME_PATH,
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -48,7 +48,7 @@ export async function launchBrowser({ nativeZoom = false } = {}) {
       });
     `);
   }
-  const processHandle = spawn(executable, ['--headless=new', '--remote-debugging-port=0',
+  const processHandle = spawn(executable, [...(visible ? ['--start-maximized'] : ['--headless=new']), '--remote-debugging-port=0',
     ...(nativeZoom ? [`--load-extension=${zoomExtension}`, `--disable-extensions-except=${zoomExtension}`] : []),
     `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', 'about:blank'],
   { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -82,7 +82,9 @@ export async function launchBrowser({ nativeZoom = false } = {}) {
     pending.set(id, { resolve, reject, timer });
     socket.send(JSON.stringify({ id, method, params, ...(!browser && sessionId ? { sessionId } : {}) }));
   });
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank' }, true);
+  const { targetId } = visible
+    ? (await send('Target.getTargets', {}, true)).targetInfos.find(t => t.type === 'page')
+    : await send('Target.createTarget', { url: 'about:blank' }, true);
   ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }, true));
   try { await send('Page.enable'); await send('Runtime.enable'); }
   catch (error) {
@@ -109,6 +111,20 @@ export async function launchBrowser({ nativeZoom = false } = {}) {
   };
   return {
     send, evaluate,
+    closed: new Promise(resolve => socket.addEventListener('close',resolve)),
+    async mobileViewport(width,height) {
+      // Use the host display scale for cross-site frames (Chromium 590532657).
+      const scale = Math.min(1, await evaluate('innerHeight') / height);
+      await send('Emulation.setDeviceMetricsOverride', {
+        width,height,mobile:true,deviceScaleFactor:0,screenWidth:width,screenHeight:height,scale,
+      });
+      await send('Emulation.setTouchEmulationEnabled',{enabled:true});
+      const version = (await send('Browser.getVersion',{},true)).product.split('/')[1];
+      await send('Emulation.setUserAgentOverride',{
+        userAgent:'Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/'+version+' Mobile Safari/537.36',
+        platform:'Android',
+      });
+    },
     setBrowserZoom: factor => changeBrowserSetting('zoom',factor),
     setDefaultFontSize: size => changeBrowserSetting('font',size),
     on(method, callback) { listeners.set(method, [...listeners.get(method) ?? [], callback]); },
@@ -130,7 +146,7 @@ export async function launchBrowser({ nativeZoom = false } = {}) {
       await writeFile(file, Buffer.from(data, 'base64'));
     },
     async close() {
-      await send('Browser.close', {}, true).catch(() => {});
+      if (socket.readyState === WebSocket.OPEN) await send('Browser.close', {}, true).catch(() => {});
       socket.close();
       await new Promise(resolve => setTimeout(resolve, 500));
       const resolvedProfile = await realpath(profile);

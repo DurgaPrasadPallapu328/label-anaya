@@ -105,6 +105,9 @@ button { cursor: pointer; }
 dialog { color: var(--foreground); border: 0; padding: 0; }
 dialog::backdrop { background: rgb(36 19 9 / 35%); }
 body:has(dialog[open]) { overflow: hidden; }
+@media (width < 40rem) {
+  html:has(.reviews-dialog[open]) { scrollbar-gutter: auto; }
+}
 .mobile-menu { position: fixed; inset: 0 auto 0 0; width: min(86vw, 360px); height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh; margin: 0; max-width: none; overflow-y: auto; overscroll-behavior: contain; }
 .menu-content { min-height: 100%; padding: 24px; }
 .drawer-link, .dropdown-link { display: block; min-height: 44px; padding: 10px 14px; border-radius: 4px; font-size: 18px; line-height: 1.4; }
@@ -323,4 +326,24 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow: hidden; }
 }
 @media (min-width: 64rem) {
   .product-listing-container { width: 94%; padding-inline: 0; }
+}
+
+/* Keep mobile Checkout flush with the visible viewport as browser chrome resizes. */
+@media (max-width: 1024px) {
+  html:has(.razorpay-container[style*="display: block"]) { scrollbar-gutter: auto; }
+  .razorpay-container {
+    overflow-x: clip;
+    width: 100dvw !important;
+    height: 100dvh !important;
+  }
+}
+@media (max-width: 450px) {
+  .razorpay-container > iframe.razorpay-checkout-frame {
+    display: block;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    margin: 0;
+    border: 0;
+  }
 }

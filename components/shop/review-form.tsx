@@ -74,40 +74,43 @@ function ReviewForm({ item, close, done }: { item: OrderItem; close: () => void;
     } finally { lock.current = false; setProgress(""); }
   }
 
-  return <dialog ref={dialog} className="fixed inset-0 m-auto max-h-[90dvh] w-[min(94vw,34rem)] rounded-2xl bg-cream p-5 text-inherit backdrop:bg-black/40 sm:p-7"
+  return <dialog ref={dialog} className="fixed inset-0 m-auto max-h-none w-[min(94vw,36rem)] max-w-none overflow-hidden rounded-2xl bg-cream text-inherit shadow-xl"
     aria-label="Write a review" onCancel={e => { e.preventDefault(); if (!lock.current) close(); }}>
-    <form onSubmit={submit}>
-      <fieldset disabled={!!progress} className="min-w-0 space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="text-2xl text-olive">Write a review</h2><button type="button" className="min-h-11 underline" onClick={close}>Close</button>
-        </div>
-        <p className="wrap-anywhere"><strong>{item.name}</strong>{item.size && " · Size " + item.size}</p>
-        <fieldset><legend>How would you rate this product?</legend>
-          <div className="flex">{[1,2,3,4,5].map(n => <label key={n} className="cursor-pointer">
-            <input type="radio" className="peer sr-only" name="rating" value={n} aria-label={n + " out of 5 stars"} checked={n === rating} onChange={() => setRating(n)}/>
-            <span aria-hidden="true" className={"grid size-11 place-items-center text-3xl peer-focus-visible:outline " + (rating >= n ? "text-amber-700" : "text-stone-500")}>{rating >= n ? "★" : "☆"}</span>
-          </label>)}</div>
+    <form onSubmit={submit} className="flex max-h-[92dvh] flex-col text-left text-base">
+      <div className="flex items-center justify-between gap-3 border-b border-olive/15 px-4 py-3 sm:px-6">
+        <h2 className="text-xl text-olive sm:text-2xl">Write a review</h2>
+        <button type="button" disabled={!!progress} aria-label="Close review form" className="size-11 rounded-full bg-olive/10 text-2xl text-olive hover:bg-olive/20" onClick={close}>&times;</button>
+      </div>
+      <div className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
+        <fieldset disabled={!!progress} className="min-w-0 space-y-4">
+          <p className="wrap-anywhere rounded-lg bg-peach px-3 py-2 text-olive"><strong>{item.name}</strong>{item.size && " · Size " + item.size}</p>
+          <fieldset className="min-w-0"><legend>How would you rate this product?</legend>
+            <div className="flex">{[1,2,3,4,5].map(n => <label key={n} className="cursor-pointer">
+              <input type="radio" className="peer sr-only" name="rating" value={n} aria-label={n + " out of 5 stars"} checked={n === rating} onChange={() => setRating(n)}/>
+              <span aria-hidden="true" className={"grid size-11 place-items-center text-3xl peer-focus-visible:outline " + (rating >= n ? "text-amber-700" : "text-stone-500")}>{rating >= n ? "★" : "☆"}</span>
+            </label>)}</div>
+          </fieldset>
+          <label className="block">Title (optional)<input name="title" maxLength={100} className={field}/></label>
+          <label className="block">Your review<textarea className={field} name="comment" required rows={4} maxLength={2000} placeholder="Tell us about the fabric, fit or quality (at least 10 characters)."/></label>
+          <label className="block">How did it fit?<select name="fit" className={field}>
+            <option value="">Optional</option><option value="small">Runs small</option><option value="perfect">True to size</option><option value="large">Runs large</option>
+          </select></label>
+          <label className="block">Add photos (optional)
+            <input className="my-2 block min-w-0 w-full max-w-full text-sm file:mr-2 file:rounded-md file:border file:border-olive/30 file:p-2" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event => {
+              const next = [...files,...Array.from(event.target.files ?? [])];
+              event.target.value = "";
+              if (next.length > 3 || next.some(f => !f.size || f.size > 5242880 || !["image/jpeg","image/png","image/webp"].includes(f.type))) {
+                setError("Select up to 3 JPEG, PNG or WebP photos, 5 MB each."); return;
+              }
+              setFiles(next); setError("");
+            }}/><span className="text-sm text-muted">Up to 3 JPEG, PNG or WebP photos, 5 MB each.</span>
+          </label>
+          <div className="flex flex-wrap gap-3 empty:hidden">{files.map((file,i) => <Photo key={i} file={file} remove={() => setFiles(files.filter(f => f !== file))}/>)}</div>
+          <p className="text-sm text-muted">Your first name, review and photos may appear publicly. You can submit one review per product per order. You cannot edit or delete a submitted review.</p>
+          {error && <p role="alert" className="text-red-800">{error}</p>}
+          <button type="submit" className={button + " w-full"}>{progress || "Submit Review"}</button>
         </fieldset>
-        <label className="block">Title (optional)<input name="title" maxLength={100} className={field}/></label>
-        <label className="block">Your review<textarea className={field} name="comment" required rows={4} maxLength={2000} placeholder="Tell us about the fabric, fit or quality (at least 10 characters)."/></label>
-        <label className="block">How did it fit?<select name="fit" className={field}>
-          <option value="">Optional</option><option value="small">Runs small</option><option value="perfect">True to size</option><option value="large">Runs large</option>
-        </select></label>
-        <label className="block">Add photos (optional)
-          <input className="my-2 block w-full text-sm file:mr-2 file:rounded-md file:border file:border-olive/30 file:p-2" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={event => {
-            const next = [...files,...Array.from(event.target.files ?? [])];
-            event.target.value = "";
-            if (next.length > 3 || next.some(f => !f.size || f.size > 5242880 || !["image/jpeg","image/png","image/webp"].includes(f.type))) {
-              setError("Select up to 3 JPEG, PNG or WebP photos, 5 MB each."); return;
-            }
-            setFiles(next); setError("");
-          }}/><span className="text-sm text-muted">Up to 3 JPEG, PNG or WebP photos, 5 MB each.</span>
-        </label>
-        <div className="flex flex-wrap gap-3">{files.map((file,i) => <Photo key={i} file={file} remove={() => setFiles(files.filter(f => f !== file))}/>)}</div>
-        <p className="text-sm text-muted">Your first name, review and photos may appear publicly. You can submit one review per product per order. You cannot edit or delete a submitted review.</p>
-        {error && <p role="alert" className="text-red-800">{error}</p>}
-        <button type="submit" className={button + " w-full"}>{progress || "Submit Review"}</button>
-      </fieldset>
+      </div>
     </form>
   </dialog>;
 }

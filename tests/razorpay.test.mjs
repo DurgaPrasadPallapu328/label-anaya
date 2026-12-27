@@ -34,9 +34,12 @@ test('popup forwards paise, limits payment time, stops retry on failure and igno
     verify:v=>events.push(v),dismiss:failed=>events.push(failed),
   });
   const first=open();
+  assert.equal(first.options.config,undefined);
+  window.matchMedia=()=>({matches:true});
   first.options.modal.ondismiss();
   assert.deepEqual(events,[false]);
   const second=open();
+  assert.equal(second.options.config.display.preferences.show_default_blocks,true);
   assert.equal(second.options.amount,149900);
   assert.equal(second.options.order_id,gateway.orderId);
   assert.equal(second.options.prefill.contact,preview.address.phone);
