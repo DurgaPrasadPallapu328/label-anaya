@@ -1,9 +1,12 @@
 import type { ReactNode, SVGProps } from "react";
 
-type IconName = "truck" | "leaf" | "shield" | "tape" | "menu" | "close" | "search" | "bag" | "account" | "chevron" | "arrow" | "minus" | "plus" | "trash" | "eye" | "eye-off";
+type IconName = "pin" | "heart" | "logout" | "truck" | "leaf" | "shield" | "tape" | "menu" | "close" | "search" | "bag" | "account" | "chevron" | "arrow" | "minus" | "plus" | "trash" | "eye" | "eye-off";
 
 export function Icon({ name, ...props }: SVGProps<SVGSVGElement> & { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {
+    pin: <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></>,
+    heart: <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>,
+    logout: <path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/>,
     truck: <><path d="M2 5h12v12H2zM14 9h4l4 5v3h-8M2 14h12" /><circle cx="6" cy="18" r="2" /><circle cx="18" cy="18" r="2" /></>,
     leaf: <path d="M11 22C12 15 15 10 20 5M12 17C7 16 4 12 3 8c6 0 9 3 9 8M14 14c0-6 3-10 7-12 1 5-1 9-7 12M10 21c-5-1-7-4-8-7 5 0 8 2 8 7M14 19c2-4 5-5 9-5-1 4-4 6-9 5" />,
     shield: <><path d="m12 2 9 3v6c0 5-4 9-9 11-5-2-9-6-9-11V5z" /><path d="m7.5 12 3 3 6-6" /></>,

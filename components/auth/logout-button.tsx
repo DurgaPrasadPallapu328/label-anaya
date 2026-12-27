@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { authRequest, AuthError } from "@/lib/auth/client";
 import { useSession } from "./session-provider";
 
-export function LogoutButton({ className = "auth-text-link" }: { className?: string }) {
+export function LogoutButton({ className = "auth-text-link", children }: { className?: string; children?: React.ReactNode }) {
   const router = useRouter();
   const { setCustomer } = useSession();
   const lock = useRef(false);
@@ -27,5 +27,5 @@ export function LogoutButton({ className = "auth-text-link" }: { className?: str
       else setError("We could not confirm that you were signed out. Your session may still be active. Please try logging out again.");
     } finally { lock.current = false; setBusy(false); }
   }
-  return <><button ref={button} type="button" disabled={busy} onClick={() => void logout()} className={className}>{busy ? "Logging out…" : "Logout"}</button>{error && <p role="alert" className="auth-error">{error}</p>}</>;
+  return <><button ref={button} type="button" disabled={busy} onClick={() => void logout()} className={className}>{busy ? "Logging out…" : children ?? "Logout"}</button>{error && <p role="alert" className="auth-error">{error}</p>}</>;
 }
