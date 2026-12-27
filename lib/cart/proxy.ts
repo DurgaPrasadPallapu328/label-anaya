@@ -22,7 +22,9 @@ export async function handleCart(request: Request, suffix = "", method = request
           && (line.variantId === null || typeof line.variantId === "string" && line.variantId.length > 0 && line.variantId.length < 500)
           && Number.isInteger(line.quantity) && Number(line.quantity) >= 1 && Number(line.quantity) <= 99;
       };
-      if (suffix === "/items" && method === "POST" && validLine(input)) {
+      if (suffix === "/sync" && method === "POST") {
+        body = "{}";
+      } else if (suffix === "/items" && method === "POST" && validLine(input)) {
         const line = input as { productId: string; variantId: string | null; quantity: number };
         body = JSON.stringify({ productId: line.productId, variantId: line.variantId, quantity: line.quantity });
       } else if (suffix === "/merge" && method === "POST" && input && typeof input === "object" && Array.isArray((input as { items?: unknown }).items)

@@ -1,7 +1,7 @@
 export const orderUuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 export const previewPattern = /^[a-f0-9]{64}$/;
 export type PaymentRequest = { addressId: string; previewId: string };
-export type GatewayOrder = { keyId: string; orderId: string; amount: number; currency: "INR"; mode: "test" };
+export type GatewayOrder = { keyId: string; orderId: string; amount: number; currency: "INR"; mode: "test"; reservationSeconds: number };
 export type PaymentResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
 
 export function paymentFields(input: Partial<PaymentResponse>): PaymentResponse | null {
@@ -14,11 +14,12 @@ export function paymentFields(input: Partial<PaymentResponse>): PaymentResponse 
 
 export function gatewayOrder(input: unknown): GatewayOrder | null {
   if (!input || typeof input !== "object") return null;
-  const { keyId, orderId, amount, currency, mode } = input as Record<string, unknown>;
+  const { keyId, orderId, amount, currency, mode, reservationSeconds } = input as Record<string, unknown>;
   if (mode !== "test" || currency !== "INR" || typeof keyId !== "string" || !/^rzp_test_[A-Za-z0-9]+$/.test(keyId) ||
     typeof orderId !== "string" || !/^order_[A-Za-z0-9]+$/.test(orderId) ||
+    typeof reservationSeconds !== "number" || !Number.isInteger(reservationSeconds) || reservationSeconds < 1 || reservationSeconds > 300 ||
     typeof amount !== "number" || !Number.isSafeInteger(amount) || amount < 100) return null;
-  return { keyId, orderId, amount, currency, mode };
+  return { keyId, orderId, amount, currency, mode, reservationSeconds };
 }
 
 export const refundMessages = {

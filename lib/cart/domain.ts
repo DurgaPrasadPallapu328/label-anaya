@@ -13,6 +13,7 @@ export interface CartProduct {
   availability?: {
     status: AvailabilityStatus;
     maxQuantity?: number | null;
+    stockQuantity?: number | null;
   };
 }
 
@@ -21,6 +22,7 @@ export interface CartLine {
   product: CartProduct;
   quantity: number;
   lineTotalPaise?: number;
+  adjustedFrom?: number;
   needsAttention?: boolean;
 }
 
@@ -83,14 +85,14 @@ export function addCartItem(items: readonly CartLine[], product: CartProduct, qu
     return [...items, { id: key, product, quantity: Math.min(quantity, getCartQuantityLimit(product)) }];
   }
   return items.map((item) => item.id === existing.id
-    ? { ...item, product, quantity: Math.min(item.quantity + quantity, getCartQuantityLimit(product)) }
+    ? { ...item, product, adjustedFrom: undefined, quantity: Math.min(item.quantity + quantity, getCartQuantityLimit(product)) }
     : item);
 }
 
 export function updateCartQuantity(items: readonly CartLine[], id: string, quantity: number): CartLine[] {
   if (!Number.isInteger(quantity) || quantity < 1) return [...items];
   return items.map((item) => item.id === id
-    ? { ...item, quantity: Math.max(1, Math.min(quantity, getCartQuantityLimit(item.product))) }
+    ? { ...item, adjustedFrom: undefined, quantity: Math.max(1, Math.min(quantity, getCartQuantityLimit(item.product))) }
     : item);
 }
 
@@ -142,6 +144,8 @@ export function parseCartLines(value: unknown): CartLine[] {
       imageUrl: getProductImageUrl(typeof product.imageUrl === "string" ? product.imageUrl : null),
       ...(isRecord(availability) ? { availability: {
         status: availability.status as AvailabilityStatus,
+        ...(typeof availability.stockQuantity === "number" && Number.isSafeInteger(availability.stockQuantity) &&
+          availability.stockQuantity >= 0 ? { stockQuantity: availability.stockQuantity } : {}),
         maxQuantity: (availability.maxQuantity as number | null | undefined) ?? null,
       } } : {}),
     };

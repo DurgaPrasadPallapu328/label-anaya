@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { checkoutService, type Order } from "@/lib/checkout/service";
+import { cartActions } from "@/lib/cart/store";
 import { inr } from "@/lib/checkout/payment-contract";
 
 export function methodLabel(order: Order) {
@@ -28,6 +29,7 @@ export function OrderPayment({ order, refresh }: { order: Order; refresh: () => 
     setError("");
     try {
       await checkoutService.cancelOrder(order.id, reason, order.fulfillmentRevision);
+      cartActions.refreshStock();
       dialog.current?.close();
       window.dispatchEvent(new Event("label-anaya:orders-changed"));
     } catch (cause) {

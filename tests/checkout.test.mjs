@@ -13,7 +13,7 @@ function request(path, method, body) {
 }
 const addressId = '550e8400-e29b-41d4-a716-446655440000';
 const previewId = 'b'.repeat(64);
-const gateway = { keyId: 'rzp_test_fixture', orderId: 'order_fixture', amount: 149900, currency: 'INR', mode: 'test' };
+const gateway = { keyId: 'rzp_test_fixture', orderId: 'order_fixture', amount: 149900, currency: 'INR', mode: 'test', reservationSeconds: 300 };
 const receipt = { razorpay_order_id: gateway.orderId, razorpay_payment_id: 'pay_fixture', razorpay_signature: 'c'.repeat(64) };
 const paymentPath = 'payments/razorpay/order';
 const verifyPath = 'payments/razorpay/verify';
@@ -163,4 +163,67 @@ test('tracking route validates UUIDs and forwards authenticated requests to the 
     return Response.json({ order: { id, orderNumber: 'LA-1', tracking: null } });
   });
   assert.equal(response.status, 200);
+});
+
+test('Buy Now forwards the same validated selection to preview and payment, never a client price', async () => {
+  const buyNow = { requestId: addressId, productId: addressId, variantId: null, quantity: 2 };
+  for (const [path, fields] of [['checkout/preview', { addressId }], [paymentPath, { addressId, previewId }]]) {
+    const body = { ...fields, buyNow };
+    let sent;
+    const res = await handleCommerce(request(path, 'POST', body), path, async (_, init) => {
+      sent = JSON.parse(init.body);
+      return Response.json(gateway);
+    });
+    assert.equal(res.status, 200);
+    assert.deepEqual(sent, body);
+    for (const invalid of [null, {...buyNow, price:1}, {...buyNow, quantity:0}, {...buyNow, variantId:'invalid'}]) {
+      const bad = request(path, 'POST', { ...fields, buyNow:invalid });
+      assert.equal((await handleCommerce(bad, path, async () => Response.json(gateway))).status, 400);
+    }
+  }
+});
+
+test('guest Buy Now returns to the selected product checkout after login', () => {
+  const { buyNowPath } = require('../lib/checkout/buy-now.ts');
+  const { safeReturnTo } = require('../lib/auth/validation.ts');
+  const login = new URL(buyNowPath({productId:addressId, variantId:null}, 2, false), 'http://localhost');
+  const destination = new URL(safeReturnTo(login.searchParams.get('returnTo')), login);
+  assert.equal(login.pathname, '/login');
+  assert.equal(destination.pathname, '/checkout');
+  assert.equal(destination.searchParams.get('source'), 'buy-now');
+  assert.equal(destination.searchParams.get('productId'), addressId);
+  assert.equal(destination.searchParams.get('quantity'), '2');
+});
+
+test('reservation release forwards only a gateway order ID and requires authentication', async () => {
+  const path = 'payments/razorpay/release';
+  const input = { orderId: gateway.orderId, userId: addressId, quantity: 1 };
+  let sent;
+  const response = await handleCommerce(request(path,'POST',input),path,async (_,init)=>{
+    sent = JSON.parse(init.body);
+    return Response.json({released:true});
+  });
+  assert.equal(response.status,200);
+  assert.deepEqual(sent,{orderId:gateway.orderId});
+  const guest=request(path,'POST',input);
+  guest.headers.delete('cookie');
+  assert.equal((await handleCommerce(guest,path)).status,401);
+  assert.equal((await handleCommerce(request(path,'POST',{orderId:'bad'}),path)).status,400);
+});
+
+test('selected bag lines are preserved for preview and payment and cannot be mixed with Buy Now', async () => {
+  const cartItemIds = [addressId, '22222222-2222-4222-8222-222222222222'];
+  for (const path of ['checkout/preview',paymentPath]) {
+    const fields = path === paymentPath ? {addressId,previewId} : {addressId};
+    const body = {...fields,cartItemIds};
+    let sent;
+    const forward = async (_,init) => {sent=JSON.parse(init.body);return Response.json(gateway);};
+    assert.equal((await handleCommerce(request(path,'POST',body),path,forward)).status,200);
+    assert.deepEqual(sent,body);
+    for(const invalid of [[],['bad'],[addressId,addressId],null]) {
+      assert.equal((await handleCommerce(request(path,'POST',{...fields,cartItemIds:invalid}),path,forward)).status,400);
+    }
+    const mixed={...body,buyNow:{requestId:addressId,productId:addressId,variantId:null,quantity:1}};
+    assert.equal((await handleCommerce(request(path,'POST',mixed),path,forward)).status,400);
+  }
 });

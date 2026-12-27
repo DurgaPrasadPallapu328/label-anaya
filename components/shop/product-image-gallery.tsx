@@ -1,16 +1,17 @@
 "use client";
 
+import { StockRibbon } from "./stock-ribbon";
 import Image from "next/image";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import type { ProductImage } from "@/lib/products";
 import { WishlistHeart } from "./wishlist-controls";
 import "./product-image-gallery.css";
 
-export function ProductImageGallery({ images, productId, productName }: { images: readonly ProductImage[]; productId?: string; productName?: string }) {
-  return <Gallery key={JSON.stringify(images)} images={images} productId={productId} productName={productName} />;
+export function ProductImageGallery({ images, productId, productName, soldOut }: { soldOut?: boolean; images: readonly ProductImage[]; productId?: string; productName?: string }) {
+  return <Gallery soldOut={soldOut} key={JSON.stringify(images)} images={images} productId={productId} productName={productName} />;
 }
 
-function Gallery({ images, productId, productName }: { images: readonly ProductImage[]; productId?: string; productName?: string }) {
+function Gallery({ images, productId, productName, soldOut }: { soldOut?: boolean; images: readonly ProductImage[]; productId?: string; productName?: string }) {
   const [selected, setSelected] = useState(0);
   const [failed, setFailed] = useState<readonly string[]>([]);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -53,6 +54,7 @@ function Gallery({ images, productId, productName }: { images: readonly ProductI
         <div className="product-gallery-main overflow-hidden rounded-xl bg-peach">
           <button ref={trigger} id={mainId} type="button" aria-label={`Enlarge: ${image.alt}`} aria-haspopup="dialog" onClick={() => dialog.current?.showModal()} className="absolute inset-0 block h-full w-full p-0">
             {images.map((view, index) => <Image key={view.id} src={source(view)} alt={index === selected ? view.alt : ""} data-cart-flight-source={index === selected ? "true" : undefined} aria-hidden={index !== selected} onError={() => markFailed(view.src)} fill sizes="(min-width: 1280px) 620px, (min-width: 1024px) 50vw, 100vw" draggable={false} className={`product-gallery-image motion-safe:transition-opacity motion-safe:duration-200 ${index === selected ? "opacity-100" : "opacity-0"}`} />)}
+            {soldOut && <StockRibbon />}
           </button>
           {productId && productName && <WishlistHeart id={productId} name={productName} className="absolute right-3 top-3 z-10" />}
         </div>
