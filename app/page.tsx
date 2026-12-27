@@ -1,3 +1,4 @@
+import { Footer } from "@/components/home/footer";
 import { Suspense } from "react";
 import { HeroSection } from "@/components/home/hero-section";
 import { TrustBenefits } from "@/components/home/trust-benefits";
@@ -19,6 +20,7 @@ export default function Home() {
 
         <TrustBenefits />
       </main>
+      <Footer />
     </>
   );
 }
