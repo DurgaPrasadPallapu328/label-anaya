@@ -55,11 +55,10 @@ try {
   });
   await b.send('Fetch.enable',{patterns:[{urlPattern:'*/api/*'}]});
   async function preview(quantity, expected=bagItems){
+    if (!quantity) await wait('new URLSearchParams(location.search).get("source")==="bag" && document.querySelector("main")?.innerText.includes('+JSON.stringify(expected[0].product.name)+')');
     await wait('document.querySelector("a[href*=returnTo][href*=addresses]")');
     assert.ok(await b.evaluate('new URL(document.querySelector("a[href*=returnTo][href*=addresses]").href).searchParams.get("returnTo")===location.pathname+location.search'));
-    const next='[...document.querySelectorAll("button")].find(e=>e.innerText==="Next"&&!e.disabled)';
-    await wait(next);
-    await b.evaluate(next+'.click()');
+    assert.ok(await b.evaluate('document.querySelector("main").innerText.includes("Order preview") && document.querySelector("main button[aria-haspopup=dialog]") && ![...document.querySelectorAll("main button")].some(e=>e.innerText==="Next")'));
     await wait('document.querySelector("main").innerText.includes("Final total") && [...document.querySelectorAll("button")].some(e=>e.innerText.startsWith("Pay ")&&!e.disabled)');
     const text=await b.evaluate('document.querySelector("main").innerText');
     const selection=previews.at(-1);

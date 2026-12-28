@@ -19,6 +19,16 @@ test('registration trims public fields, preserves passwords and excludes privile
   assert.deepEqual(result.errors, {});
   assert.deepEqual(result.data, { firstName: 'Test', email: 'test@example.invalid', phone: '+14155552671', password: '  twelve chars  ' });
 });
+test('password length boundaries apply across account flows', () => {
+  for (const action of ['login', 'register', 'change-password', 'reset-password']) {
+    const key = action.endsWith('-password') ? 'newPassword' : 'password';
+    for (const length of [7, 8, 128, 129]) {
+      const { errors } = validateAuth(action, { [key]: 'a'.repeat(length) });
+      if (length === 7 || length === 129) assert.match(errors[key], /8.*128/);
+      else assert.equal(errors[key], undefined);
+    }
+  }
+});
 test('validation rejects invalid names, email, phone, passwords and confirmations', () => {
   for (const password of ['short', ' '.repeat(12), 'a'.repeat(129)]) assert.ok(validateAuth('login', { email: 't@example.invalid', password }).errors.password);
   const invalid = validateAuth('register', { firstName: ' ', lastName: 'a'.repeat(81), email: 'invalid', phone: '555', password: 'valid password12', confirmPassword: 'different' });
@@ -152,10 +162,10 @@ test('recovery validates six-digit strings, trims only email and filters request
   }
   const code = validateAuth('verify-reset-otp', { email, otp: '001234', token });
   assert.deepEqual(code.data, { email: 'test@example.invalid', otp: '001234' });
-  for (const newPassword of ['', 'x'.repeat(11), 'x'.repeat(129), ' '.repeat(12)]) {
+  for (const newPassword of ['', 'x'.repeat(7), 'x'.repeat(129), ' '.repeat(12)]) {
     assert.ok(validateAuth('reset-password', { newPassword }).errors.newPassword);
   }
-  for (const size of [12, 128]) {
+  for (const size of [8, 11, 12, 128]) {
     const newPassword = ' ' + 'x'.repeat(size - 2) + ' ';
     const valid = { token: 'Z'.repeat(43), newPassword };
     assert.deepEqual(validateAuth('reset-password', { ...valid, confirmPassword: newPassword }), { data: valid, errors: {} });

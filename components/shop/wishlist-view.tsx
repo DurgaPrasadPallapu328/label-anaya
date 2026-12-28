@@ -7,6 +7,7 @@ import type { SavedProduct } from "@/lib/wishlist-api";
 import type { Product } from "@/lib/products";
 import { getProductImageUrl } from "@/lib/cart/domain";
 import { ProductCard } from "./product-card";
+import { WishlistActions } from "./wishlist-actions";
 
 function fromSaved(item: SavedProduct): Product {
   return {
@@ -19,6 +20,11 @@ function fromSaved(item: SavedProduct): Product {
       enabled: ["in_stock", "made_to_order"].includes(item.availability) && (v.stockQuantity === null ? item.availability === "made_to_order" : v.stockQuantity > 0),
     })),
   };
+}
+
+export function WishlistCount() {
+  const { ready, ids } = useWishlist();
+  return <p className="wishlist-count" aria-live="polite">{ready ? ids.size + (ids.size === 1 ? " saved item" : " saved items") : "Loading"}</p>;
 }
 
 export function WishlistView() {
@@ -46,15 +52,15 @@ export function WishlistView() {
     {[1,2,3,4].map(i => <div key={i} className="aspect-[2/3] bg-cream motion-safe:animate-pulse" />)}
   </div>;
   if (!ids.size) return <div className="wishlist-empty rounded-xl bg-peach px-5 text-center">
-    <h2 className="text-2xl text-[#6a2438] sm:text-3xl">Your wishlist is empty</h2>
+    <h2 className="text-2xl text-olive sm:text-3xl">Your wishlist is empty</h2>
     <p className="mt-3 text-muted">Save your favourite styles here and revisit them anytime.</p>
     <Link href="/shop" className="mt-7 inline-flex min-h-12 items-center rounded-md bg-olive px-6 text-white">Explore Collection</Link>
   </div>;
   const catalog = new Map((products || []).map(p => [p.id, p]));
   const saved = needsCatalog ? Array.from(ids).reverse().map(id => ({ id, product: catalog.get(id) }))
     : items.filter(item => ids.has(item.productId)).map(item => ({ id: item.productId, product: fromSaved(item) }));
-  return <ul className="product-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-      {saved.map(({ id, product }) => <li key={id}>{product ? <ProductCard product={product} /> :
+  return <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4 sm:gap-y-12">
+      {saved.map(({ id, product }) => <li className="min-w-0" key={id}>{product ? <ProductCard product={product}><WishlistActions product={product} /></ProductCard> :
         <div className="rounded-xl bg-peach p-4">Product no longer available.
           <button className="block py-3 underline" onClick={() => void toggleWishlist(id)}>Remove from wishlist</button>
         </div>}</li>)}

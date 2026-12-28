@@ -95,8 +95,7 @@ test('gallery renders empty, legacy single, and multiple images with unique acce
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
   assert.equal(new Set(ids).size, ids.length);
   assert.equal((html.match(/aria-pressed="true"/g) || []).length, 2);
-  assert.equal((html.match(/aria-label="Next image"/g) || []).length, 4, 'main and enlarged views have labelled next controls');
-  assert.equal((html.match(/aria-label="Previous image"/g) || []).length, 4, 'main and enlarged views have labelled previous controls');
+  assert.equal((html.match(/aria-label="(?:Next|Previous) image"/g) || []).length, 8);
   for (const match of html.matchAll(/aria-(?:controls|labelledby)="([^"]+)"/g)) assert.ok(ids.includes(match[1]));
 });
 

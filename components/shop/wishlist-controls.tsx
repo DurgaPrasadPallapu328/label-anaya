@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import { useSession } from "@/components/auth/session-provider";
-import { connectWishlist, fetchWishlist, notifyWishlist, toggleWishlist, useWishlist } from "@/lib/wishlist";
+import { connectWishlist, fetchWishlist, movedToBagNotice, notifyWishlist, toggleWishlist, useWishlist } from "@/lib/wishlist";
 
 export function WishlistBridge() {
   const { status, user } = useSession();
@@ -21,6 +21,15 @@ export function WishlistBridge() {
     return () => clearTimeout(timer);
   }, [notice]);
   if (!error && !notice) return null;
+  if (!error && notice === movedToBagNotice) return (
+    <div role="status" className="wishlist-transfer-toast">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none">
+        <circle cx="10" cy="10" r="10" fill="currentColor" />
+        <path d="m5.8 10 2.8 2.8 5.6-5.6" stroke="white" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {notice}
+    </div>
+  );
   return <div role={error ? "alert" : "status"} className="fixed bottom-6 left-1/2 z-[80] w-max max-w-[80vw] -translate-x-1/2 rounded-lg bg-olive px-5 py-3 text-white shadow-lg">
     {error || notice} {error && <button className="underline" onClick={() => void fetchWishlist()}>Refresh</button>}
   </div>;

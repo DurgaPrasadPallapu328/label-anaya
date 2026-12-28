@@ -91,7 +91,9 @@ export async function fetchWishlist() {
     if (version === generation) { publish({ error: failure(error) }); expired(error); }
   } finally { if (version === generation) publish({ busy: false }); }
 }
-async function change(id?: string) {
+export const movedToBagNotice = "Moved to your bag";
+
+async function change(id?: string, transferring = false) {
   if (!state.ready || state.busy || (id !== undefined && !uuid.test(id))) return;
   const version = generation;
   const before = state.ids;
@@ -111,7 +113,8 @@ async function change(id?: string) {
       });
     }
     if (version !== generation) return;
-    publish({ busy: false, notice: adding ? "Saved to wishlist" : id ? "Removed from wishlist" : "Wishlist cleared",
+    const notice = adding ? "Saved to wishlist" : id ? "Removed from wishlist" : "Wishlist cleared";
+    publish({ busy: false, notice: transferring ? movedToBagNotice : notice,
       items: state.items.filter(item => ids.has(item.productId)) });
     if (adding && state.owner !== "guest") await fetchWishlist();
   } catch (error) {
@@ -121,6 +124,13 @@ async function change(id?: string) {
   }
 }
 export const toggleWishlist = (id: string) => change(id);
+// Transfers specify the destination state so retries never undo an existing save.
+export async function setWishlistSaved(id: string, saved: boolean, owner: string) {
+  if (!owner || state.owner !== owner || !state.ready || state.busy || !uuid.test(id)) return false;
+  const version = generation;
+  if (state.ids.has(id) !== saved) await change(id, !saved);
+  return version === generation && !state.busy && state.ids.has(id) === saved;
+}
 export const clearWishlist = () => change();
 export function notifyWishlist(notice: string) { publish({ notice }); }
 export function useWishlist() {

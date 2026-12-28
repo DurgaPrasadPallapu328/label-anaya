@@ -13,7 +13,7 @@ import { useCooldown } from "./use-cooldown";
 
 type FormAction = Extract<AuthAction, "login" | "register" | "change-password" | "verify-email">;
 const email: Field = { name: "email", label: "Email address", type: "email", autoComplete: "email" };
-const password: Field = { name: "password", label: "Password", type: "password", autoComplete: "current-password", help: "Use 12–128 characters. Spaces in your password are preserved." };
+const password: Field = { name: "password", label: "Password", type: "password", autoComplete: "current-password", help: "Use 8–128 characters. Spaces in your password are preserved." };
 const newPassword: Field = { ...password, name: "newPassword", label: "New password", autoComplete: "new-password" };
 const confirmation: Field = { ...newPassword, name: "confirmPassword", label: "Confirm password", help: undefined };
 const fields: Record<FormAction, Field[]> = {

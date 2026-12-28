@@ -5,6 +5,7 @@ import { launchBrowser } from './helpers/chromium.mjs';
 const id = '22222222-2222-4222-8222-222222222222';
 const user = { id:'fixture', firstName:'Test', lastName:'Customer', email:'test@example.invalid', role:'customer', status:'active', emailVerified:true };
 const address = { id,addressType:'home',recipientName:'Test Customer',phone:'+919876543210',addressLine1:'Test Street',city:'Hyderabad',state:'Telangana',postalCode:'500001',country:'IN',isDefault:true };
+const work = {...address,id:'33333333-3333-4333-8333-333333333333',addressType:'work',isDefault:false};
 const product = { productId:'product',name:'Test dress',size:'M',unitPriceMinor:149900,currency:'INR',availability:{status:'available',maxQuantity:5} };
 const cart = { items:[{id,quantity:1,lineTotalPaise:149900,needsAttention:false,product}],itemCount:1,subtotalPaise:149900,currency:'INR' };
 const preview = {...cart,address,addressId:id,previewId:'a'.repeat(64),shippingPaise:0,discountPaise:0,totalPaise:149900};
@@ -44,12 +45,16 @@ try {
     const js=url.hostname==='checkout.razorpay.com';
     let status=200, data={data:[],items:[]};
     if(path==='/api/auth/me') data={user};
-    if(path==='/api/users/addresses') data={addresses:[address]};
+    if(path==='/api/users/addresses') data={addresses:[address,work]};
     if(path==='/api/users/cart'){
       if(verifies>=3) refreshed=true;
       data=empty||refreshed?{items:[],itemCount:0,subtotalPaise:0,currency:'INR'}:cart;
     }
-    if(path==='/api/checkout/preview') data=preview;
+    if(path==='/api/checkout/preview') {
+      data=JSON.parse(request.postData).addressId===work.id
+        ? {...preview,address:work,addressId:work.id,shippingPaise:10000,totalPaise:159900}
+        : preview;
+    }
     if(path==='/api/payments/razorpay/release') {
       releases++;
       data={released:true};
@@ -81,7 +86,12 @@ try {
   await b.send('Fetch.enable',{patterns:[{urlPattern:'*/api/*'},{urlPattern:'https://checkout.razorpay.com/*'}]});
   await b.viewport(390,844);
   await visit('/checkout?source=bag&items='+id);
-  await click('Next');
+  await wait(button('Pay '));
+  await b.evaluate('document.querySelector("main button[aria-haspopup=dialog]").click()');
+  await b.evaluate('document.querySelectorAll("input[name=checkout-address]")[1].click()');
+  await wait("document.querySelector('main').innerText.replaceAll(',', '').includes('1599')");
+  await b.evaluate('document.querySelector("main button[aria-haspopup=dialog]").click()');
+  await b.evaluate('document.querySelectorAll("input[name=checkout-address]")[0].click()');
   await wait(button('Pay '));
   for(const [width,height] of [[320,568],[375,667],[768,1024],[1280,800]]){
     await b.viewport(width,height);
@@ -147,8 +157,7 @@ try {
   cart.items[0].needsAttention=false;
   user.emailVerified=false;
   await visit('/checkout?source=bag');
-  await click('Next');
-  await wait("document.body.innerText.includes('Deliver to') && /verify/i.test(document.body.innerText)");
+  await wait("document.querySelector('main button[aria-haspopup=dialog]') && /verify/i.test(document.body.innerText)");
   assert.equal(await b.evaluate('Boolean('+button('Pay ')+')'),false);
   assert.equal(creates,3);
   assert.equal(legacy,0);

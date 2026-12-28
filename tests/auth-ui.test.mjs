@@ -31,7 +31,7 @@ test('password visibility uses a labelled, non-submitting icon control for its o
 
 test('password guidance and inline errors stay associated with their input when an icon is present', () => {
   const html = renderToStaticMarkup(createElement(FormField, {
-    field: { name: 'newPassword', label: 'New password', type: 'password', autoComplete: 'new-password', help: 'Use 12–128 characters.' },
+    field: { name: 'newPassword', label: 'New password', type: 'password', autoComplete: 'new-password', help: 'Use 8–128 characters.' },
     error: 'Passwords do not match.',
   }));
   const inputId = /<input id="([^"]+)"/.exec(html)?.[1];

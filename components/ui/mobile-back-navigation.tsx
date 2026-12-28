@@ -23,7 +23,7 @@ export function MobileBackNavigation() {
     navigateWithBrandLoader(fallback);
   }
 
-  return <nav className="mobile-back-navigation" aria-label="Back navigation">
+  return <nav className="mobile-back-navigation" data-inline={pathname === "/wishlist" || pathname === "/checkout" || pathname === "/account/change-password" || pathname.startsWith("/account/addresses/")} aria-label="Back navigation">
     <button type="button" className="mobile-back-button" aria-label="Go back" onClick={goBack}>
       <Icon name="chevron" className="rotate-90" />
       <span>Back</span>

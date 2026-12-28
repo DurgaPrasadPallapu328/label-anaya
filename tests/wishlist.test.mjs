@@ -114,3 +114,32 @@ test('wishlist proxy forwards bearer auth, strips account fields and handles emp
   assert.equal((await send('POST',['merge'],{productIds:Array(501).fill(id)})).status,400);
   assert.equal(calls.length,3);
 });
+test('account transfers are idempotent, owner scoped and report failed writes', async t => {
+  const { setWishlistSaved } = require('../lib/wishlist.ts');
+  const id = randomUUID();
+  const owner = 'transfer-test';
+  let saved = false;
+  let fail = true;
+  const writes = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (init.method === 'GET') return Response.json({ productIds: saved ? [id] : [], items: [] });
+    writes.push(init.method);
+    if (fail) return new Response(null, { status: 503 });
+    saved = init.method === 'POST';
+    return saved ? Response.json({ added: true, productId: id }) : new Response(null, { status: 204 });
+  });
+  await connectWishlist(owner);
+  assert.equal(await setWishlistSaved(id, true, 'other'), false);
+  assert.equal(await setWishlistSaved(id, true, owner), false);
+  assert.equal(read().ids.has(id), false);
+  fail = false;
+  assert.equal(await setWishlistSaved(id, true, owner), true);
+  assert.equal(await setWishlistSaved(id, true, owner), true);
+  fail = true;
+  assert.equal(await setWishlistSaved(id, false, owner), false);
+  assert.equal(read().ids.has(id), true);
+  fail = false;
+  assert.equal(await setWishlistSaved(id, false, owner), true);
+  assert.equal(await setWishlistSaved(id, false, owner), true);
+  assert.deepEqual(writes, ['POST', 'POST', 'DELETE', 'DELETE']);
+});

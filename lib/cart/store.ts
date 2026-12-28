@@ -160,6 +160,7 @@ function mutation(task: () => Promise<BackendCart>, readOnly = false): Promise<v
   return run;
 }
 export const cartActions = {
+  getSnapshot,
   refreshCatalog,
   flushQuantities,
   refreshStock() {

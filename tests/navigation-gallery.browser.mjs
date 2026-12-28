@@ -72,6 +72,19 @@ async function swipe(selector, direction) {
   for (let step = 1; step <= 8; step++) {
     await browser.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x + dx * step / 8, y: start.y + dy * step / 8, radiusX: 4, radiusY: 4 }] });
     await pause(25);
+    if (dx && step === 6) {
+      await check(`(() => {
+        const surface = document.querySelector(${JSON.stringify(selector)});
+        const frames = [...surface.querySelectorAll('.product-gallery-image')];
+        const active = frames.findIndex(frame => frame.classList.contains('is-active'));
+        const sign = Math.sign(${dx});
+        const incoming = frames[(active - sign + frames.length) % frames.length];
+        const rect = surface.getBoundingClientRect();
+        const shift = frames[active].getBoundingClientRect().left - rect.left;
+        return Math.abs(shift - sign * 90) < 18 && getComputedStyle(incoming).opacity === '1'
+          && Math.abs(incoming.getBoundingClientRect().left - rect.left - shift + sign * rect.width) < 2;
+      })()`, 'Current image follows the finger and its neighbour enters from the opposite side');
+    }
   }
   await browser.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await pause(350);
@@ -132,27 +145,28 @@ try {
   await navigate('/products/responsive-kurtis');
   await wait('document.querySelectorAll(".product-gallery-thumbnail").length === 3');
   const surface = '.product-gallery-main > button[aria-haspopup=dialog]';
+  const last = await evaluate('document.querySelectorAll(".product-gallery-thumbnail").length - 1');
+  await click('.product-gallery-thumbnail:last-child'); await selected(last);
+  await swipe(surface, 'right'); await selected(last - 1);
+  await swipe(surface, 'right'); await selected(last - 2);
+  await swipe(surface, 'left'); await selected(last - 1);
+  await swipe(surface, 'left'); await selected(last);
   for (const [width, height] of [[320, 568], [375, 667], [390, 844], [767, 900], [768, 1024], [1366, 900]]) {
     await browser.viewport(width, height, true);
     await evaluate('window.scrollTo(0, 0)');
     await check(`document.querySelector('.mobile-back-navigation').checkVisibility() === ${width < 768}`, `${width}px: back arrow appears only on mobile`);
     await click('.product-gallery-thumbnail');
     await selected(0);
-    await swipe(surface, 'right'); await selected(1);
-    await swipe(surface, 'right'); await selected(2);
     await swipe(surface, 'left'); await selected(1);
+    await swipe(surface, 'right'); await selected(0);
+    await swipe(surface, 'left'); await selected(1);
+    await swipe(surface, 'left'); await selected(2);
+    await swipe(surface, 'right'); await selected(1);
     await check('!document.querySelector(".product-gallery dialog[open]")', 'Swiping never opens the enlarged image');
-    await click('.product-gallery-main [aria-label="Previous image"]'); await selected(0);
-    await click('.product-gallery-main [aria-label="Previous image"]'); await selected(2);
-    await click('.product-gallery-main [aria-label="Next image"]'); await selected(0);
-    await check(`(() => {
-      const frame = document.querySelector('.product-gallery-main').getBoundingClientRect();
-      return [...document.querySelectorAll('.product-gallery-main .product-gallery-arrow')].every(button => {
-        const rect = button.getBoundingClientRect();
-        return rect.width >= 44 && rect.height >= 44 && rect.left >= frame.left && rect.right <= frame.right
-          && Math.abs(rect.y + rect.height / 2 - frame.y - frame.height / 2) <= 1;
-      });
-    })()`, `${width}px: both arrows are centered on the image with usable touch targets`);
+    await swipe(surface, 'right'); await selected(0);
+    await swipe(surface, 'right'); await selected(last);
+    await swipe(surface, 'left'); await selected(0);
+    await check(`[...document.querySelectorAll(".product-gallery-main .product-gallery-arrow")].filter(el => el.checkVisibility()).length === ${width >= 1024 ? 2 : 0}`, "Desktop gallery arrows");
     await evaluate('window.scrollTo(0, 0)');
     await pause(350);
     await browser.screenshot(`coverage/navigation-gallery/product-${width}.png`);
@@ -165,9 +179,9 @@ try {
   await click(surface);
   await wait('!!document.querySelector(".product-gallery dialog[open]")');
   await check('getComputedStyle(document.querySelector(".mobile-back-navigation")).visibility === "hidden"', 'The floating Back control stays hidden behind the image dialog');
-  await swipe('.product-gallery dialog .product-gallery-swipe-surface', 'right'); await selected(1);
-  await click('.product-gallery dialog [aria-label="Next image"]'); await selected(2);
   await swipe('.product-gallery dialog .product-gallery-swipe-surface', 'left'); await selected(1);
+  await swipe('.product-gallery dialog .product-gallery-swipe-surface', 'left'); await selected(2);
+  await swipe('.product-gallery dialog .product-gallery-swipe-surface', 'right'); await selected(1);
   await browser.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 });
   await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 });
   await selected(0);
@@ -175,10 +189,10 @@ try {
   await wait('!document.querySelector(".product-gallery dialog[open]")');
   await check(`document.activeElement === document.querySelector(${JSON.stringify(surface)})`, 'Closing the enlarged image restores keyboard focus');
   await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await click('.product-gallery-main [aria-label="Next image"]'); await selected(1);
+  await swipe(surface, 'left'); await selected(1);
   await check('getComputedStyle(document.querySelector(".product-gallery-image.is-active")).transitionDuration === "0s"', 'Reduced motion skips image animation');
   assert.deepEqual(errors, []);
-  console.log('Gallery: requested swipe direction, arrows, wraparound, six viewport sizes, vertical scrolling, enlarged view, keyboard focus and reduced motion passed');
+  console.log('Gallery: requested swipe direction, desktop-only arrows, wraparound, six viewport sizes, vertical scrolling, enlarged view, keyboard focus and reduced motion passed');
 } catch (error) {
   await browser.screenshot('coverage/navigation-gallery/failure.png').catch(() => {});
   throw error;

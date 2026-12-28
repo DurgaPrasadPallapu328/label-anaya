@@ -24,19 +24,15 @@ import { BrandLoader } from "@/components/ui/brand-loader";
 const typeLabel = { home: "Home", work: "Work", other: "Other" };
 
 
-function addressText(address: Preview["address"]) {
-  return <address className="not-italic"><strong>{address.recipientName}</strong>{address.lines.map((line, index) => <span key={index} className="block">{line}</span>)}{address.phone && <span className="block">{address.phone}</span>}</address>;
-}
-
 function SavedAddress({ address }: { address: Address }) {
   return <>
-    {address.isDefault && <p className="mb-1 text-sm text-olive">Default</p>}
-    <p><strong>{typeLabel[address.addressType]} · {address.recipientName}</strong></p>
-    <p>{address.phone}</p>
-    <p>{address.addressLine1}</p>
-    {address.addressLine2 && <p>{address.addressLine2}</p>}
-    {address.landmark && <p>{address.landmark}</p>}
-    <p>{address.city}, {address.state} {address.postalCode}</p>
+    {address.isDefault && <span className="mb-1 block text-sm text-olive">Default</span>}
+    <strong className="block">{typeLabel[address.addressType]} &middot; {address.recipientName}</strong>
+    <span className="block">{address.phone}</span>
+    <span className="block">{address.addressLine1}</span>
+    {address.addressLine2 && <span className="block">{address.addressLine2}</span>}
+    {address.landmark && <span className="block">{address.landmark}</span>}
+    <span className="block">{address.city}, {address.state} {address.postalCode}</span>
   </>;
 }
 
@@ -49,6 +45,7 @@ export function CartCheckout({ direct, cartItemIds }: CheckoutProps) {
 
 function Checkout({ direct, cartItemIds }: CheckoutProps) {
   const router = useRouter();
+  const picker = useRef<HTMLDialogElement>(null);
   const { user, status } = useSession();
   const userId = user?.id;
   const bag = useCart();
@@ -72,19 +69,17 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
   const [addressId, setAddressId] = useState("");
   const [justVerified, setJustVerified] = useState(false);
   const [verificationRequired, setVerificationRequired] = useState(false);
-  const [step, setStep] = useState<"address" | "preview">("address");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewSignature, setPreviewSignature] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [addressRefresh, setAddressRefresh] = useState(0);
-  const [refreshPreview, setRefreshPreview] = useState(false);
+  const [previewRevision, setPreviewRevision] = useState(0);
   const [reviewNotice, setReviewNotice] = useState("");
   const payable = useRef<Preview | null>(null);
   const { payment, notice, start, verify } = usePayment(userId ?? "", handleIssue, () => {
     setPreview(null);
     setPreviewSignature("");
-    setStep("address");
     window.scrollTo(0, 0);
   });
   const paying = payment.phase !== "idle";
@@ -103,7 +98,7 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
       if (cancelled) return;
       setAddresses(result.addresses);
       setAddressOwner(userId!);
-      const nextId = preferredCheckoutAddress(result.addresses);
+      const nextId = addressRefresh ? "" : preferredCheckoutAddress(result.addresses);
       setAddressId(nextId);
       rememberCheckoutAddress(nextId);
     }).catch(cause => { if (!cancelled) setError(cause instanceof Error ? cause.message : "Unable to load checkout. Please try again."); });
@@ -112,11 +107,9 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
   useLayoutEffect(() => {
     generation.current++;
   }, [addressId, cartSignature]);
-  // Cache Components keeps this page mounted while hidden. Reset the wizard so
-  // the next Checkout visit starts on the address list instead of a stale preview.
+  // Discard totals when the cached checkout page is hidden.
   useLayoutEffect(() => {
     return () => {
-      setStep("address");
       setPreview(null);
       setPreviewSignature("");
       setAddresses(null);
@@ -124,12 +117,12 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
       setBusy(false);
       setError("");
       generation.current = -1;
-      setRefreshPreview(false);
       setReviewNotice("");
     };
   }, []);
 
   function chooseAddress(id: string) {
+    setError("");
     setAddressId(id);
     rememberCheckoutAddress(id);
     setPreview(null);
@@ -148,23 +141,7 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
       if (generation.current !== version) return;
       if (cause instanceof CheckoutError) handleIssue(cause, true);
       else setError("Unable to preview checkout. Please try again.");
-    } finally { setBusy(false); }
-  }
-
-  function goToPreview() {
-    if (!addressId || !validCart) return;
-    rememberCheckoutAddress(addressId);
-    setStep("preview");
-    setError("");
-    setJustVerified(false);
-    if (user?.emailVerified) void loadPreview();
-  }
-
-  function goBack() {
-    setStep("address");
-    setPreview(null);
-    setPreviewSignature("");
-    setError("");
+    } finally { if (version === generation.current) setBusy(false); }
   }
 
   function handleIssue(cause: CheckoutError, fromPreview = false) {
@@ -174,7 +151,8 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
         setVerificationRequired(true);
         break;
       case "address":
-        goBack();
+        setPreview(null);
+        setAddressId("");
         setAddresses(null);
         setAddressRefresh(v => v + 1);
         setError("Please select a valid delivery address.");
@@ -184,7 +162,7 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
         setReviewNotice("Your checkout changed. Please review the updated items and total before paying.");
         if (!fromPreview) {
           setBusy(true);
-          void (direct ? Promise.resolve() : cartActions.fetchCart()).then(() => setRefreshPreview(true)).catch(() => {
+          void (direct ? Promise.resolve() : cartActions.fetchCart()).then(() => setPreviewRevision(v => v + 1)).catch(() => {
             setBusy(false);
             setError("Unable to refresh your bag. Please review your cart.");
           });
@@ -204,7 +182,7 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
   const currentPreview = preview && previewSignature === cartSignature && preview.addressId === addressId ? preview : null;
   const visibleAddresses = addressOwner === userId ? addresses : null;
   const selected = visibleAddresses?.find(address => address.id === addressId);
-  const needsVerification = !user?.emailVerified || verificationRequired;
+  const needsVerification = (!user?.emailVerified && !justVerified) || verificationRequired;
   const canPay = !!currentPreview && !!selected && !needsVerification && !busy && !cart.pending && !cart.error &&
     validCart && currentPreview.totalPaise >= 100 && orderUuid.test(addressId) && previewPattern.test(currentPreview.previewId);
 
@@ -215,14 +193,12 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
 
   const reloadPreview = useEffectEvent(loadPreview);
   useEffect(() => {
-    if (!refreshPreview || cart.pending) return;
+    if (!selected || !validCart || needsVerification) return;
     const timer = setTimeout(() => {
-      setRefreshPreview(false);
-      setBusy(false);
-      if (validCart && addressId && step === "preview") void reloadPreview();
+      void reloadPreview();
     }, 0);
     return () => clearTimeout(timer);
-  }, [refreshPreview, cart.pending, validCart, addressId, step]);
+  }, [selected, validCart, needsVerification, cartSignature, previewRevision]);
 
   if (status === "error") return <p role="alert">Unable to check your account. Please try again.</p>;
   if (status === "loading" || status !== "authenticated" || !user) return <BrandLoader />;
@@ -243,45 +219,82 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
   };
 
   const addHref = `/account/addresses/new?returnTo=${checkoutReturn}`;
-  const loadingCheckout = !error && (visibleAddresses === null || cart.pending && !cart.items.length);
+  const loadingCheckout = !error && cart.pending && !cart.items.length;
 
-  return <section className="mx-auto min-w-0 max-w-4xl wrap-anywhere"><h1 className="mb-6 text-3xl text-olive">Checkout</h1>
+  return <section className="mx-auto min-w-0 max-w-6xl wrap-anywhere"><h1 className="mb-4 text-2xl text-olive sm:text-3xl">Checkout</h1>
     {!direct && cart.items.map(item => item.adjustedFrom && getCartQuantityLimit(item.product) > 0 ?
       <p key={item.id} role="status" className="mb-4 rounded-lg bg-peach p-4">
         {item.product.name} {item.product.size} - Quantity updated from {item.adjustedFrom} to {item.quantity} due to limited stock. Please review the total before paying.
       </p> : null)}
     {reviewNotice && <p role="status" className="mb-4 rounded-lg bg-peach p-4">{reviewNotice}</p>}
     {error && <p role="alert" className="mb-5 rounded-lg bg-peach p-4 text-red-800">{error}</p>}
-    {loadingCheckout ? <BrandLoader /> : missingSelection ? <p role="alert">Your selection changed. <CartDrawerButton className="underline">Review cart</CartDrawerButton></p> : !cart.items.length ? <p>Your cart is empty. <Link href="/shop" className="underline">Continue Shopping</Link></p> : !validCart ? <p role="alert">Your cart has unavailable items or insufficient stock. <CartDrawerButton className="underline">Review cart</CartDrawerButton>.</p> : step === "address" ? <>
-      <section className="mb-6 rounded-xl bg-peach p-4 sm:p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl text-olive">Delivery addresses</h2>
-          <Link href={addHref} className="inline-flex min-h-11 items-center rounded-md bg-olive px-4 text-white">Add new address</Link>
-        </div>
-        {!visibleAddresses?.length ? <p>Add a delivery address to continue.</p> : <fieldset>
-          <legend className="sr-only">Choose a delivery address</legend>
-          <ul className="space-y-4">{visibleAddresses.map(address => <li key={address.id} className="rounded-xl border border-olive/20 bg-cream p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
-              <label className="flex min-w-0 flex-1 basis-48 cursor-pointer sm:basis-0 gap-3">
-                <input type="radio" name="checkout-address" value={address.id} checked={addressId === address.id} onChange={() => chooseAddress(address.id)} className="mt-1 size-4 accent-olive" />
-                <span className="min-w-0"><SavedAddress address={address} /></span>
-              </label>
-              <Link href={`/account/addresses/${address.id}?returnTo=${checkoutReturn}`} className="inline-flex min-h-9 shrink-0 items-center rounded-md border border-olive/40 px-3 text-sm text-olive">Edit</Link>
-            </div>
-          </li>)}</ul>
-        </fieldset>}
-      </section>
-      <button type="button" disabled={!addressId || !visibleAddresses?.length || busy || paying || cart.pending} onClick={goToPreview} className="min-h-12 rounded-md bg-olive px-6 text-white disabled:opacity-50">Next</button>
-    </> : <>
-      {!currentPreview && !needsVerification && !busy && !paying && <button type="button" disabled={!addressId || busy} onClick={() => void loadPreview()} className="mb-5 min-h-12 rounded-md bg-olive px-6 text-white disabled:opacity-50">{busy ? "Preparing preview…" : "Try again"}</button>}
-      <section className="rounded-xl bg-peach p-4 sm:p-5"><h2 className="mb-3 text-xl text-olive">Order preview</h2><ul className="space-y-4">{review.items.map(item => <li key={item.id} className="flex gap-3 sm:gap-4 border-t border-olive/20 pt-4 first:border-t-0 first:pt-0"><div className="w-16 shrink-0 sm:w-24"><CartProductImage imageUrl={item.imageUrl} name={item.name} /></div><div className="min-w-0"><strong>{item.name}</strong>{item.size && <p>Size: {item.size}</p>}<p>Quantity: {item.quantity}</p>{item.unitPricePaise !== null && <p>Unit price: {formatCartMoney(item.unitPricePaise)}</p>}{item.lineTotalPaise !== null && <p>Line total: {formatCartMoney(item.lineTotalPaise)}</p>}</div></li>)}</ul><dl className="mt-5 space-y-2 border-t border-olive/20 pt-4"><div className="flex justify-between"><dt>Subtotal</dt><dd>{formatCartMoney(review.subtotalPaise)}</dd></div>{currentPreview ? <><div className="flex justify-between"><dt>Shipping</dt><dd>{formatCartMoney(currentPreview.shippingPaise)}</dd></div><div className="flex justify-between"><dt>Discount</dt><dd>-{formatCartMoney(currentPreview.discountPaise)}</dd></div><div className="flex justify-between text-xl font-semibold"><dt>Final total</dt><dd>{inr(currentPreview.totalPaise)}</dd></div></> : <div><dt className="sr-only">Final total</dt><dd>{needsVerification ? "Shipping, discounts and final total will be confirmed after email verification." : busy ? "Confirming final total..." : "Refresh the preview to confirm your total."}</dd></div>}</dl></section>
-      <section className="mt-6 rounded-xl bg-peach p-4 sm:p-5"><h2 className="mb-3 text-xl text-olive">Deliver to</h2>{currentPreview ? addressText(currentPreview.address) : selected && <SavedAddress address={selected} />}</section>
+    {loadingCheckout ? <BrandLoader /> : missingSelection ? <p role="alert">Your selection changed. <CartDrawerButton className="underline">Review cart</CartDrawerButton></p> : !cart.items.length ? <p>Your cart is empty. <Link href="/shop" className="underline">Continue Shopping</Link></p> : !validCart ? <p role="alert">Your cart has unavailable items or insufficient stock. <CartDrawerButton className="underline">Review cart</CartDrawerButton>.</p> : (
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,23rem)] lg:gap-7">
+      <div className="grid min-w-0 grid-cols-1 gap-4">
+        <button type="button" disabled={paying} aria-haspopup="dialog" onClick={() => picker.current?.showModal()}
+          className="flex w-full min-w-0 items-center gap-3 rounded-xl border border-olive/25 bg-peach px-4 py-3 text-left">
+          <svg className="size-5 shrink-0 text-olive" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+            <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+          </svg>
+          <span className="min-w-0 flex-1">
+            <strong className="block truncate">{selected ? selected.recipientName + " - " + selected.postalCode : "Delivery addresses"}</strong>
+            <span className="block truncate text-sm text-muted">{selected ? [selected.addressLine1, selected.city, selected.state].join(", ") : "Choose or add a delivery address"}</span>
+          </span>
+          <span className="shrink-0 font-semibold text-olive underline underline-offset-4">{selected ? "Change" : "Choose"}</span>
+        </button>
+        <dialog ref={picker} aria-label="Delivery addresses" className="fixed inset-0 mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl bg-cream text-left text-inherit shadow-xl sm:my-auto sm:rounded-2xl">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl text-olive">Delivery addresses</h2>
+            <button type="button" aria-label="Close addresses" className="ml-auto size-11 text-2xl" onClick={() => picker.current?.close()}>&times;</button>
+            <Link href={addHref} onClick={() => picker.current?.close()} className="inline-flex min-h-11 items-center rounded-md bg-olive px-4 text-white">Add new address</Link>
+          </div>
+          {visibleAddresses === null ? error ?
+            <button type="button" className="underline" onClick={() => { setError(""); setAddressRefresh(v => v + 1); }}>Retry loading addresses</button>
+            : <p role="status">Loading delivery addresses...</p> : !visibleAddresses.length ? <p>Add a delivery address to continue.</p> : <fieldset className="min-w-0">
+            <legend className="sr-only">Choose a delivery address</legend>
+            <ul className="grid gap-3">
+              {visibleAddresses.map(address => (
+                <li key={address.id} className="flex min-w-0 items-start justify-between gap-3 rounded-lg border border-olive/20 p-4 has-checked:border-olive has-checked:bg-peach">
+                  <label className="flex min-w-0 flex-1 cursor-pointer gap-3">
+                    <input type="radio" disabled={paying} name="checkout-address" value={address.id} checked={addressId === address.id} onChange={() => { chooseAddress(address.id); picker.current?.close(); }} className="mt-1 size-4 shrink-0 accent-olive" />
+                    <span className="min-w-0 [overflow-wrap:anywhere]"><SavedAddress address={address} /></span>
+                  </label>
+                  <Link href={`/account/addresses/${address.id}?returnTo=${checkoutReturn}`} aria-label={"Edit address for " + address.recipientName} onClick={() => picker.current?.close()} className="inline-flex min-h-11 shrink-0 items-center rounded-md border border-olive/40 px-3 text-sm text-olive">Edit</Link>
+                </li>
+              ))}
+            </ul>
+          </fieldset>}
+        </dialog>
+        <section className="rounded-xl border border-olive/15 bg-cream p-4 sm:p-5">
+          <h2 className="mb-4 text-xl text-olive">Order preview</h2>
+          <ul className="divide-y divide-olive/15">
+            {review.items.map(item => (
+              <li key={item.id} className="flex gap-4 py-4 first:pt-0 last:pb-0">
+                <div className="w-16 shrink-0 sm:w-24">
+                  <CartProductImage imageUrl={item.imageUrl} name={item.name} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <strong className="text-lg">{item.name}</strong>
+                  <p className="mt-1 text-muted">{item.size && <>Size: {item.size} &middot; </>}Quantity: {item.quantity}</p>
+                  {item.quantity > 1 && item.unitPricePaise !== null && <p className="text-sm text-muted">{formatCartMoney(item.unitPricePaise)} each</p>}
+                  {item.lineTotalPaise !== null && <p className="mt-2 font-semibold text-olive">{formatCartMoney(item.lineTotalPaise)}</p>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+      </div>
+      <aside aria-label="Order summary" className="min-w-0 rounded-xl bg-peach p-4 sm:p-5">
+        <h2 className="text-xl text-olive">Order summary</h2>
+        <dl className="mt-5 space-y-2 border-t border-olive/20 pt-4"><div className="flex justify-between"><dt>Subtotal</dt><dd>{formatCartMoney(review.subtotalPaise)}</dd></div>{currentPreview ? <><div className="flex justify-between"><dt>Shipping</dt><dd>{formatCartMoney(currentPreview.shippingPaise)}</dd></div><div className="flex justify-between"><dt>Discount</dt><dd>-{formatCartMoney(currentPreview.discountPaise)}</dd></div><div className="flex justify-between text-xl font-semibold"><dt>Final total</dt><dd>{inr(currentPreview.totalPaise)}</dd></div></> : <div><dt className="sr-only">Final total</dt><dd>{!selected ? "Select a delivery address to confirm your total." : needsVerification ? "Shipping, discounts and final total will be confirmed after email verification." : error || reviewNotice ? "Total not confirmed." : "Confirming final total..."}</dd></div>}</dl>
+        {!currentPreview && selected && !needsVerification && !busy && !paying && (error || reviewNotice) &&
+          <button type="button" onClick={() => void loadPreview()} className="mt-3 min-h-11 underline">Retry order preview</button>}
       {needsVerification ? <VerificationReminder key={user.id} checkout={!verificationRequired} required={verificationRequired} onVerified={() => {
         setVerificationRequired(false);
         setJustVerified(true);
-        void loadPreview();
       }} /> : justVerified && <p role="status" className="mt-6 rounded-xl bg-peach p-4 sm:p-5 text-green-800">Your email has been verified. You can proceed to checkout.</p>}
-      <section className="my-6 rounded-xl border border-olive/15 bg-cream p-4 sm:p-5">
+      <section className="mt-5 border-t border-olive/20 pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl text-olive">Payment</h2>
           <span className="rounded-full bg-peach px-3 py-1 text-sm text-olive">Razorpay &middot; Test Mode</span>
@@ -291,7 +304,6 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
         {notice && <p role="status" className="mt-3">{notice}</p>}
         {cart.error && <p role="alert">{cart.error}</p>}
         <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row">
-          <button type="button" disabled={busy || paying} onClick={goBack} className="min-h-12 rounded-md border border-olive/40 px-6 text-olive disabled:opacity-50">Back</button>
           <button type="button" disabled={!canPay || paying} onClick={() => {
             if (!currentPreview || !canPay) return;
             setError("");
@@ -305,6 +317,7 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
         </div>
         <p className="mt-3 text-center text-sm text-muted">Secure payments powered by Razorpay</p>
       </section>
-    </>}
+      </aside>
+    </div>)}
   </section>;
 }

@@ -52,8 +52,8 @@ export function MobileMenu() {
             {navigationCategories.map((category) => <Link key={category.slug} href={`/shop/${category.slug}`} aria-current={pathname === `/shop/${category.slug}` ? "page" : undefined} className="drawer-link">{category.name}</Link>)}
             <div className="my-3 border-t border-olive/20" />
             <Link href="/wishlist" aria-current={pathname === "/wishlist" ? "page" : undefined} className="drawer-link">Wishlist ({ids.size})</Link>
-            <AccountNavigation mobile />
             <button type="button" aria-haspopup="dialog" className="drawer-link text-left" onClick={() => { openBagAfterClose.current = true; dialog.current?.close(); }}>Shopping bag ({itemCount})</button>
+            <AccountNavigation mobile />
           </nav>
         </div>
       </dialog>

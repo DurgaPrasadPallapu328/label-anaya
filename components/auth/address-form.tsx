@@ -81,7 +81,7 @@ export function AddressForm({ id }: { id?: string }) {
       }
       if (result.unchanged) { setNotice("No changes to save."); return; }
       lock.current = true; setBusy(true);
-      try { await updateAddress(id, result.data); router.replace(returnTo); }
+      try { await updateAddress(id, result.data); if (returnTo.startsWith("/checkout?")) rememberCheckoutAddress(id); router.replace(returnTo); }
       catch (cause) {
         const failure = cause instanceof AuthError ? cause : new AuthError("Unable to complete your request. Please try again.", 0);
         setError(failure.message); setErrors(failure.fields);

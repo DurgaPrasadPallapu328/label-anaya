@@ -239,18 +239,59 @@ body:has(dialog[open]) { overflow: hidden; }
 .cart-image-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 10px; color: #6a704c; text-align: center; }
 .cart-image-placeholder > svg { width: clamp(28px, 8vw, 56px); height: clamp(28px, 8vw, 56px); stroke-width: 1.1; }
 .cart-image-placeholder > span { max-width: 15ch; font-size: clamp(12px, 2.8vw, 16px); line-height: 1.4; letter-spacing: .025em; }
-.cart-removal-dialog { width: min(420px, calc(100% - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: auto; border: 1px solid #e6ddd1; border-radius: 16px; background: #fcf5ed; }
-.cart-removal-dialog::backdrop { background: rgb(36 19 9 / 30%); }
-.cart-removal-content { padding: 24px; }
-.cart-removal-content h2 { font-size: 28px; line-height: 1.15; }
-.cart-removal-content > p { margin-top: 14px; font-size: 18px; line-height: 1.45; overflow-wrap: anywhere; }
-.cart-removal-content strong { font-weight: 600; }
-.cart-removal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
-.cart-removal-actions > button { min-height: 44px; padding: 10px 20px; border: 1px solid #454f20; border-radius: 6px; font-size: 17px; }
-.cart-removal-cancel { color: #454f20; }
-.cart-removal-cancel:hover { background: #eae8d5; }
-.cart-removal-confirm { background: #454f20; color: #fff; }
-.cart-removal-confirm:hover { background: #333e16; }
+dialog.cart-removal-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(28rem, 100%);
+  max-width: 100%;
+  max-height: 90dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 1rem;
+  background: #fffaf5;
+  box-shadow: 0 16px 64px #29190330;
+}
+dialog.cart-removal-dialog::backdrop { background: #241b1266; backdrop-filter: blur(3px); }
+.cart-removal-content { padding: 1.75rem; }
+.cart-removal-preview {
+  display: grid;
+  grid-template-columns: clamp(4rem, 20vw, 5rem) minmax(0, 1fr) 2rem;
+  gap: 1rem;
+  align-items: start;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid #454f2026;
+}
+.cart-removal-preview .cart-product-image { aspect-ratio: 4 / 5; border-radius: .5rem; }
+.cart-removal-preview img { object-fit: cover; object-position: top; }
+.cart-removal-preview .cart-image-placeholder span { display: none; }
+.cart-removal-cancel { display: grid; place-items: center; width: 44px; height: 44px; margin: -10px -10px 0 auto; border-radius: 50%; }
+.cart-removal-cancel:hover { background: #f8ebdc; }
+.cart-removal-dialog button:focus-visible { outline-offset: -3px; }
+.cart-removal-actions { display: grid; gap: .625rem; margin-top: 1.25rem; }
+.cart-removal-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .625rem;
+  min-height: 3rem;
+  border-radius: .5rem;
+  font: 500 .9375rem Arial, sans-serif;
+}
+.cart-removal-move { background: #454f20; color: white; }
+.cart-removal-move:focus-visible { outline-color: white; }
+.cart-removal-move:enabled:hover { background: #333e16; }
+.cart-removal-confirm { color: #863d2c; border: 1px solid #863d2c40; }
+.cart-removal-confirm:enabled:hover { background: #f8ebdc; }
+.cart-removal-dialog button:disabled { opacity: .55; cursor: wait; }
+@media (width < 48rem) {
+  dialog.cart-removal-dialog { margin-bottom: 0; width: 100%; border-radius: 1.25rem 1.25rem 0 0; }
+  .cart-removal-content { padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cart-removal-dialog[open] { animation: bag-confirm-in 180ms ease-out; }
+  @keyframes bag-confirm-in { from { opacity: 0; transform: translateY(1rem); } }
+}
 /* Keep header dropdowns above ordinary content; native dialogs stay in the top layer. */
 .site-header { z-index: 40; overflow: visible; }
 .header-inner, .desktop-navigation { overflow: visible; }
@@ -361,3 +402,6 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow: hidden; }
     border: 0;
   }
 }
+
+.mobile-back-navigation[data-inline="true"] { position: static; margin: .75rem 1rem 0; }
+body:has(.mobile-back-navigation[data-inline="true"]) .floating-social-contact { display: none; }

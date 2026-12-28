@@ -110,10 +110,10 @@ input.auth-verify-email { font: inherit; font-weight: 700; }
 }
 
 @media (width < 48rem) {
-  /* Leave room beside the last two actions for the floating contact buttons. */
-  .auth-card .auth-form > .auth-button,
-  .auth-card .auth-form:has(input[name="confirmPassword"]) .auth-fields > :last-child,
-  .auth-card > .auth-links { margin-inline-end: 12%; }
+  /* Keep password fields aligned and their visibility toggles unobstructed. */
+  body:has(.auth-card input[name="confirmPassword"]) .floating-social-contact { display: none; }
+  .auth-card:not(:has(input[name="confirmPassword"])) .auth-form > .auth-button,
+  .auth-card:not(:has(input[name="confirmPassword"])) > .auth-links { margin-inline-end: 12%; }
   .account-dashboard nav > button { width: calc(100% - 3.75rem); }
   .account-dashboard .account-signout { width: calc(100% - 3.75rem); }
 }

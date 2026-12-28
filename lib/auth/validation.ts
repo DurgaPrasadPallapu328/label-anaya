@@ -1,12 +1,12 @@
 import type { AuthFields, FieldErrors } from "./types";
 
-const passwordError = "Use 12–128 characters, with at least one non-space character.";
+const passwordError = "Use 8–128 characters, with at least one non-space character.";
 export function validResetToken(token: unknown): token is string {
   return typeof token === "string" && /^[A-Za-z0-9_-]{43}$/.test(token);
 }
 
 export function validPassword(value: string) {
-  return value.length >= 12 && value.length <= 128 && !!value.trim();
+  return value.length >= 8 && value.length <= 128 && !!value.trim();
 }
 
 export function validateAuth(action: string, input: Record<string, unknown>) {
