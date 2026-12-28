@@ -119,7 +119,7 @@ async function heroLayout(label) {
   near(g.scrollY,0,'initial document scroll');
   near(g.header.y,0,'header at viewport top');
   near(g.header.height,g.cssHeaderHeight,'actual header and shared CSS height');
-  near(g.hero.y,g.header.bottom,'hero begins below header');
+  near(g.hero.y,g.header.bottom,'hero follows the header without extra navigation space');
   if (g.width < 768) {
     near(g.hero.height,g.visibleHeight*.75,'mobile hero is 75% of the complete viewport');
     near(g.hero.bottom,g.header.bottom+g.visibleHeight*.75,'mobile header is separate from hero height');
@@ -268,8 +268,12 @@ try {
   await click('button[value="cart"]');
   await wait('!!document.querySelector(".cart-flight-layer")');
   await check('!document.querySelector("[data-cart-badge]")', 'Empty bag has no count during decorative flight');
-  await wait('document.querySelector(".cart-drawer-panel").open');
+  await wait('!document.querySelector(".cart-flight-layer") && document.querySelector("[data-cart-badge]")?.textContent.trim() === "1"');
+  await pause(1200);
+  await check('!document.querySelector(".cart-drawer-panel").open', 'Add to Cart leaves the drawer closed after the bird lands');
   await check('document.querySelector("[data-cart-badge]").textContent.trim() === "1"', 'Cart count after flight');
+  await click('[data-cart-flight-target]');
+  await wait('document.querySelector(".cart-drawer-panel").open');
   await click('.cart-drawer-quantity button:last-child');
   await check('document.querySelector(".cart-drawer-quantity output").textContent === "2"', 'Drawer quantity');
   await click('.cart-drawer-actions>.icon-button');
@@ -279,7 +283,7 @@ try {
   await check('document.querySelector(".cart-drawer-quantity output").textContent === "2"', 'Removal cancel preserves item');
   await click('[aria-label="Close shopping bag"]');
   await wait('!document.querySelector(".cart-drawer-panel").open');
-  report.interactions.push('Product thumbnail/keyboard/enlarge/Escape, accordion, missing-size validation, disabled zero-stock size, Add to Cart/automatic drawer/badge, quantity and removal cancel');
+  report.interactions.push('Product thumbnail/keyboard/enlarge/Escape, accordion, missing-size validation, disabled zero-stock size, Add to Cart/closed drawer/badge, manual drawer opening, quantity and removal cancel');
   console.log('Product and bag interactions passed');
 
   await navigate('/shop');

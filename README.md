@@ -105,7 +105,9 @@ Buy Now validates size/quantity and retains its existing isolated selection, the
 
 <a id="responsive-layout-sticky-navigation-product-gallery-and-cart-animation"></a>
 
-**Loading, animations & support — implemented UI.** The existing Label Anaya animation covers startup and transition-driven internal link navigation. A shared React transition retains the previous page beneath a translucent blurred overlay until the destination is ready; the header and cart drawer remain mounted. Category/product routes intentionally use instant = false to await uncached data instead of replacing content with route fallbacks. No navigation delay or safety timer is used. Add to Cart immediately updates the store and uses a decorative two-second burgundy bird flight before opening the bag after a short pause; reduced motion skips the flight. Floating Instagram and optionally configured WhatsApp links open external services. WhatsApp pre-fills an editable enquiry without sending it automatically; account registration/ownership is not verified by the application. Keyboard controls, focus handling, live status messages, and reduced-motion styles are implemented; broader device/accessibility verification remains necessary.
+On screens narrower than 768px, a floating “‹ Back” control sits below the header over the page content without reserving layout space. It uses the gallery-arrow styling and is omitted on Home, Login, Create Account, and Forgot Password. It returns through browser history, with a parent-page fallback for direct links, and hides while a dialog is open. Breadcrumbs are removed. The product gallery supports swiping right for the next image and left for the previous, centered side arrows, keyboard controls, thumbnails, and smooth crossfades in both the page and enlarged view. Vertical scrolling and pinch zoom remain available, and reduced motion skips the transitions.
+
+**Loading, animations & support — implemented UI.** The existing Label Anaya animation covers startup and transition-driven internal link navigation. A shared React transition retains the previous page beneath a translucent blurred overlay until the destination is ready; the header and cart drawer remain mounted. Category/product routes intentionally use instant = false to await uncached data instead of replacing content with route fallbacks. No navigation delay or safety timer is used. Add to Cart immediately updates the store and uses a decorative two-second burgundy bird flight before updating the bag badge; the drawer stays closed. Reduced motion skips the flight and updates the badge immediately. Logout and Sign Out controls ask for confirmation before ending the session. Floating Instagram and optionally configured WhatsApp links open external services. WhatsApp pre-fills an editable enquiry without sending it automatically; account registration/ownership is not verified by the application. Keyboard controls, focus handling, live status messages, and reduced-motion styles are implemented; broader device/accessibility verification remains necessary.
 
 ### Responsive layout and support controls
 
@@ -399,7 +401,7 @@ Optional **`NEXT_PUBLIC_WHATSAPP_NUMBER`**, in ignored `.env` or the hosting bui
 **Completed**
 
 - [x] Responsive navigation, catalog search, collection grids and product routes.
-- [x] Shared backend category integration: category routing/validation, and product category breadcrumbs, with Cloudinary remote-image support.
+- [x] Shared backend category integration: category routing/validation and Cloudinary remote-image support.
 - [x] Backend product gallery, purchase controls and local cart.
 - [x] Branded loaders, cart delivery animation, and external social/support link UI.
 - [x] All eleven customer authentication/account pages, nine existing auth APIs, HttpOnly sessions, verification, recovery and real-session Buy Now gating.

@@ -3,7 +3,6 @@ export const instant = false;
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getCategories } from "@/api/categories";
-import { Breadcrumbs } from "@/components/shop/breadcrumbs";
 import { CatalogGrid } from "@/components/shop/catalog-grid";
 
 
@@ -29,7 +28,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
 
   return (
     <>
-      <Breadcrumbs current={category.name} />
+      <h1 className="sr-only">{category.name}</h1>
       <Suspense fallback={<p role="status" className="py-6 text-center">Loading products...</p>}>
         <CatalogGrid category={category.slug} />
       </Suspense>

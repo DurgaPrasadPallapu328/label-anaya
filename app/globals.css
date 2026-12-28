@@ -67,6 +67,15 @@ button { cursor: pointer; }
 .icon-button { display: inline-flex; width: 44px; height: 44px; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 3px; }
 .icon-button:hover { color: #454f20; }
 .icon-button > svg { width: 24px; height: 24px; }
+.mobile-back-navigation { display: none; }
+@media (width < 48rem) {
+  .mobile-back-navigation { position: fixed; top: calc(var(--site-header-height) + 12px); left: max(12px, env(safe-area-inset-left)); z-index: 50; display: block; }
+}
+.mobile-back-button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 8px 12px; border: 1px solid #454f2026; border-radius: 999px; background: #fffaf5eb; color: #454f20; box-shadow: 0 2px 8px #2413091a; transition: background-color 180ms ease, color 180ms ease; }
+.mobile-back-button svg { width: 18px; height: 18px; }
+.mobile-back-button:hover { background: #454f20; color: #fffaf5; }
+body:has(dialog[open]) .mobile-back-navigation { visibility: hidden; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .mobile-back-button { transition: none; } }
 .menu-trigger > svg { width: 27px; height: 27px; }
 .brand { min-width: 44px; min-height: 44px; justify-content: center; gap: clamp(3px, .8vw, 8px); white-space: nowrap; }
 .brand-image { width: auto; height: clamp(32px, 8.8vw, 38px); aspect-ratio: 1221 / 1288; flex-shrink: 0; }

@@ -24,6 +24,16 @@
 .auth-button:hover { background: #333e16; }
 .auth-button:disabled, .auth-fields:disabled { opacity: .65; }
 .auth-button:disabled { cursor: wait; }
+.auth-logout-dialog { width: min(100% - 2rem, 26rem); max-width: none; max-height: calc(100dvh - 2rem); margin: auto; overflow: auto; border: .0625rem solid #454f2026; border-radius: .75rem; padding: 0; background: #fffaf5; color: #241309; box-shadow: 0 1.25rem 3rem #24130924; }
+.auth-logout-dialog::backdrop { background: #24130973; }
+.auth-logout-content { padding: clamp(1.25rem, 4vw, 1.75rem); }
+.auth-logout-content h2 { color: #454f20; font-size: 1.75rem; line-height: 1.2; }
+.auth-logout-content > p { margin-top: 1rem; line-height: 1.6; }
+.auth-logout-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; margin-top: 1.5rem; }
+.auth-logout-actions > button { flex: 1; min-height: 3rem; padding: .75rem 1.25rem; border-radius: .35rem; }
+.auth-logout-cancel { border: .0625rem solid #454f2073; background: transparent; color: #454f20; }
+.auth-logout-cancel:hover { background: #eae8d5; }
+.auth-logout-cancel:disabled { opacity: .65; cursor: wait; }
 .auth-links { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; margin-top: 1.5rem; line-height: 1.5; }
 .auth-form > .auth-links { margin-top: 0; }
 .auth-links a, .auth-text-link, .auth-recovery a { color: #454f20; text-decoration: underline; text-underline-offset: .2em; }

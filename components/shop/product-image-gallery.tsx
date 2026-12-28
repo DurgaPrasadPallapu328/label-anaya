@@ -2,7 +2,8 @@
 
 import { StockRibbon } from "./stock-ribbon";
 import Image from "next/image";
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { Icon } from "@/components/ui/icon";
 import type { ProductImage } from "@/lib/products";
 import { WishlistHeart } from "./wishlist-controls";
 import "./product-image-gallery.css";
@@ -18,6 +19,8 @@ function Gallery({ images, productId, productName, soldOut }: { soldOut?: boolea
   const trigger = useRef<HTMLButtonElement>(null);
   const thumbnails = useRef<(HTMLButtonElement | null)[]>([]);
   const gallery = useRef<HTMLElement>(null);
+  const swipeStart = useRef<{ id: number; x: number; y: number } | null>(null);
+  const suppressClick = useRef(false);
   const titleId = useId();
   const mainId = useId();
   const image = images[selected];
@@ -28,6 +31,37 @@ function Gallery({ images, productId, productName, soldOut }: { soldOut?: boolea
 
   function move(direction: number) {
     setSelected((current) => (current + direction + images.length) % images.length);
+  }
+
+  function startSwipe(event: PointerEvent<HTMLElement>) {
+    if (!event.isPrimary || event.button !== 0 || images.length < 2) return;
+    suppressClick.current = false;
+    swipeStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function finishSwipe(event: PointerEvent<HTMLElement>) {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start || start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x, dy = event.clientY - start.y;
+    suppressClick.current = Math.abs(dx) > 10 || Math.abs(dy) > 10;
+    const threshold = Math.max(32, Math.min(64, event.currentTarget.clientWidth * .12));
+    if (Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      // Requested gesture: swipe right for the next image, left for the previous.
+      move(dx > 0 ? 1 : -1);
+    }
+  }
+
+  function cancelSwipe() {
+    swipeStart.current = null;
+    suppressClick.current = true;
+  }
+
+  function imageKey(event: KeyboardEvent<HTMLElement>) {
+    if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    event.preventDefault();
+    move(event.key === "ArrowLeft" ? -1 : 1);
   }
 
   function thumbnailKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -52,20 +86,40 @@ function Gallery({ images, productId, productName, soldOut }: { soldOut?: boolea
         </div>
         </div>
         <div className="product-gallery-main overflow-hidden rounded-xl bg-peach">
-          <button ref={trigger} id={mainId} type="button" aria-label={`Enlarge: ${image.alt}`} aria-haspopup="dialog" onClick={() => dialog.current?.showModal()} className="absolute inset-0 block h-full w-full p-0">
-            {images.map((view, index) => <Image key={view.id} src={source(view)} alt={index === selected ? view.alt : ""} data-cart-flight-source={index === selected ? "true" : undefined} aria-hidden={index !== selected} onError={() => markFailed(view.src)} fill sizes="(min-width: 1280px) 620px, (min-width: 1024px) 50vw, 100vw" draggable={false} className={`product-gallery-image motion-safe:transition-opacity motion-safe:duration-200 ${index === selected ? "opacity-100" : "opacity-0"}`} />)}
+          <button ref={trigger} id={mainId} type="button" aria-label={`Enlarge: ${image.alt}`} aria-haspopup="dialog"
+            onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={cancelSwipe} onLostPointerCapture={() => { swipeStart.current = null; }} onKeyDown={imageKey}
+            onClick={event => {
+              if (suppressClick.current && event.detail !== 0) { suppressClick.current = false; return; }
+              suppressClick.current = false;
+              dialog.current?.showModal();
+            }} className="product-gallery-swipe-surface absolute inset-0 block h-full w-full p-0">
+            {images.map((view, index) => <Image key={view.id} src={source(view)} alt={index === selected ? view.alt : ""} data-cart-flight-source={index === selected ? "true" : undefined} aria-hidden={index !== selected} onError={() => markFailed(view.src)} fill sizes="(min-width: 1280px) 620px, (min-width: 1024px) 50vw, 100vw" draggable={false} className={`product-gallery-image ${index === selected ? "is-active" : ""}`} />)}
             {soldOut && <StockRibbon />}
           </button>
+          {images.length > 1 && <GalleryArrows onPrevious={() => move(-1)} onNext={() => move(1)} />}
           {productId && productName && <WishlistHeart id={productId} name={productName} className="absolute right-3 top-3 z-10" />}
         </div>
       </div>
-      <dialog ref={dialog} aria-labelledby={titleId} className="fixed inset-0 m-auto h-[92dvh] max-h-[92dvh] w-[96vw] max-w-5xl rounded-xl bg-cream" onClose={() => trigger.current?.focus({ preventScroll: true })} onKeyDown={(event) => { if (["ArrowLeft", "ArrowRight"].includes(event.key)) { event.preventDefault(); move(event.key === "ArrowLeft" ? -1 : 1); } }} onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+      <p className="sr-only" role="status">Image {selected + 1} of {images.length}: {image.label}</p>
+      <dialog ref={dialog} aria-labelledby={titleId} className="fixed inset-0 m-auto h-[92dvh] max-h-[92dvh] w-[96vw] max-w-5xl rounded-xl bg-cream" onClose={() => trigger.current?.focus({ preventScroll: true })} onKeyDown={imageKey} onClick={(event) => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
         <div className="flex h-full flex-col p-4 sm:p-6">
           <div className="flex items-center justify-between gap-3"><h2 id={titleId} className="text-xl text-olive">{image.label}</h2><button autoFocus type="button" className="min-h-11 rounded px-4 text-olive hover:bg-peach" onClick={() => dialog.current?.close()}>Close</button></div>
-          <div className="relative my-4 min-h-0 flex-1"><Image src={source(image)} alt={image.alt} onError={() => markFailed(image.src)} fill sizes="(min-width: 1024px) 960px, 96vw" className="object-contain" /></div>
-          {images.length > 1 && <div className="flex items-center justify-between gap-3 text-olive"><button type="button" className="min-h-11 rounded px-4 hover:bg-peach" onClick={() => move(-1)}>Previous</button><p aria-live="polite">{selected + 1} / {images.length}</p><button type="button" className="min-h-11 rounded px-4 hover:bg-peach" onClick={() => move(1)}>Next</button></div>}
+          <div className="relative my-4 min-h-0 flex-1 overflow-hidden">
+            <div className="product-gallery-swipe-surface absolute inset-0" onPointerDown={startSwipe} onPointerUp={finishSwipe} onPointerCancel={cancelSwipe} onLostPointerCapture={() => { swipeStart.current = null; }}>
+              {images.map((view, index) => <Image key={view.id} src={source(view)} alt={index === selected ? view.alt : ""} aria-hidden={index !== selected} onError={() => markFailed(view.src)} fill sizes="(min-width: 1024px) 960px, 96vw" draggable={false} className={`product-gallery-image ${index === selected ? "is-active" : ""}`} />)}
+            </div>
+            {images.length > 1 && <GalleryArrows onPrevious={() => move(-1)} onNext={() => move(1)} />}
+          </div>
+          {images.length > 1 && <p className="text-center text-olive" aria-live="polite">{selected + 1} / {images.length}</p>}
         </div>
       </dialog>
     </section>
   );
+}
+
+function GalleryArrows({ onPrevious, onNext }: { onPrevious: () => void; onNext: () => void }) {
+  return <>
+    <button type="button" aria-label="Previous image" className="product-gallery-arrow product-gallery-arrow-previous" onClick={onPrevious}><Icon name="chevron" className="rotate-90" /></button>
+    <button type="button" aria-label="Next image" className="product-gallery-arrow product-gallery-arrow-next" onClick={onNext}><Icon name="chevron" className="-rotate-90" /></button>
+  </>;
 }

@@ -3,7 +3,6 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { doveArtwork } from "@/lib/cart/dove";
-import { openCartDrawer } from "@/lib/cart/drawer";
 
 export const CART_FLIGHT_DURATION = 2000;
 let cancelActive: (() => void) | undefined;
@@ -29,7 +28,6 @@ export function useCartFlight() {
     const drawerOpen = () => Boolean(document.querySelector(".cart-drawer-panel[open]"));
     let badgeReleased = false;
     const revealBadge = () => { if (!badgeReleased) { badgeReleased = true; releaseBadge(); } };
-    const open = () => { revealBadge(); if (!drawerOpen()) openCartDrawer(trigger); };
     if (drawerOpen()) { revealBadge(); return; }
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const headerBottom = document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0;
@@ -38,13 +36,12 @@ export function useCartFlight() {
     const origin = source && visible(source, false, headerBottom) ? source
       : trigger && visible(trigger, false, headerBottom) ? trigger : null;
     if (!source?.complete || !source.naturalWidth || !target || !origin || motion.matches || !target.animate) {
-      open(); return;
+      revealBadge(); return;
     }
 
     const animations: Animation[] = [];
     const layer = document.createElement("div");
     let stopped = false, delivered = false;
-    let drawerTimer: ReturnType<typeof setTimeout> | undefined;
     let trackingMotion: Animation | undefined;
     let flight: Animation;
     const tracking = document.createElement("div");
@@ -56,7 +53,6 @@ export function useCartFlight() {
     const cleanup = () => {
       if (stopped) return;
       stopped = true;
-      if (drawerTimer !== undefined) clearTimeout(drawerTimer);
       revealBadge();
       animations.forEach((animation) => animation.cancel());
       layer.remove();
@@ -95,7 +91,7 @@ export function useCartFlight() {
       lastEnd = next;
     };
     const onHidden = () => { if (document.hidden) cleanup(); };
-    const onMotionChange = () => { if (motion.matches) { cleanup(); open(); } };
+    const onMotionChange = () => { if (motion.matches) cleanup(); };
     const observer = new MutationObserver(() => {
       if (!target.isConnected || document.querySelector("dialog[open]")) cleanup();
     });
@@ -168,17 +164,17 @@ export function useCartFlight() {
       motion.addEventListener("change", onMotionChange);
       window.addEventListener("label-anaya:open-cart", cleanup);
 
-      void flight.finished.then(() => {
+      void flight.finished.then(async () => {
         if (stopped) return;
         delivered = true;
         layer.remove();
         revealBadge();
         const badge = target.querySelector<HTMLElement>("[data-cart-badge]");
-        run(target, [{ transform: "scale(1)" }, { transform: "scale(1.12)", offset: .5 }, { transform: "scale(1)" }], { duration: 200, easing: "ease-in-out" });
-        if (badge) run(badge, [{ transform: "scale(1)" }, { transform: "scale(1.25)", offset: .5 }, { transform: "scale(1)" }], { duration: 225, easing: "ease-out" });
-        // Retain the existing post-delivery pause before showing the shared bag.
-        drawerTimer = setTimeout(() => { cleanup(); if (!document.querySelector("dialog[open]")) open(); }, 1000);
-      }).catch(() => { if (!stopped) { cleanup(); open(); } });
-    } catch { cleanup(); open(); }
+        const arrival = [run(target, [{ transform: "scale(1)" }, { transform: "scale(1.12)", offset: .5 }, { transform: "scale(1)" }], { duration: 200, easing: "ease-in-out" })];
+        if (badge) arrival.push(run(badge, [{ transform: "scale(1)" }, { transform: "scale(1.25)", offset: .5 }, { transform: "scale(1)" }], { duration: 225, easing: "ease-out" }));
+        await Promise.all(arrival.map(animation => animation.finished));
+        cleanup();
+      }).catch(cleanup);
+    } catch { cleanup(); }
   };
 }

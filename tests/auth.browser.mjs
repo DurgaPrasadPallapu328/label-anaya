@@ -452,10 +452,13 @@ try {
   await regainFocus(); await wait('!document.querySelector(".account-menu")');
   report.checks.push('a 401 on window return expires the restored session');
   await login(); failLogout = true;
+  await navigate('/account');
   await evaluate('[...document.querySelectorAll("#main-content button")].find(e=>e.textContent==="Sign Out").click()');
-  await wait(text('could not confirm')); await check(text('TEST001'), 'failed logout retains account and reports uncertain revocation');
+  await wait('!!document.querySelector(".auth-logout-dialog[open]")');
+  await evaluate('document.querySelector(".auth-logout-dialog .auth-button").click()');
+  await wait('document.querySelector(".auth-logout-dialog [role=alert]")?.textContent.includes("could not confirm")'); await check(text('TEST001'), 'failed logout retains account and reports uncertain revocation');
   failLogout = false;
-  await evaluate('[...document.querySelectorAll("#main-content button")].find(e=>e.textContent==="Sign Out").click()'); await wait('location.pathname === "/"');
+  await evaluate('document.querySelector(".auth-logout-dialog .auth-button").click()'); await wait('location.pathname === "/"');
   report.checks.push('logout 204 returns to storefront');
   console.log('Session failures, cross-tab invalidation and logout passed');
   for (const email of ['unknown@example.invalid', user.email]) {
@@ -505,6 +508,8 @@ try {
   await evaluate(`document.querySelector('[aria-label="Open navigation"]').click()`);
   await check('document.querySelector("#mobile-navigation[open]").textContent.includes("My Account")', 'mobile navigation exposes the customer account');
   await evaluate('[...document.querySelectorAll("#mobile-navigation button")].find(e=>e.textContent==="Logout").click()');
+  await wait('!!document.querySelector(".auth-logout-dialog[open]")');
+  await evaluate('document.querySelector(".auth-logout-dialog .auth-button").click()');
   await wait('location.pathname === "/"');
   await check('!document.querySelector("#mobile-navigation").open', 'mobile logout closes navigation and returns to storefront');
   await navigate('/account'); await wait('location.pathname === "/login"');

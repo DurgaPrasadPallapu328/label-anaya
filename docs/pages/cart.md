@@ -7,7 +7,7 @@ customers and removes the query parameter from the address bar.
 
 ## Sidebar behavior
 
-- Add to Cart opens the drawer after the bag animation. Matching variants share a line.
+- Add to Cart flies the bird to the bag and updates the badge without opening the drawer. Matching variants share a line.
 - The badge counts all units in the bag. Each checkbox selects a product and size at its current quantity.
 - **Select all** includes every available line. Each fresh opening selects all in-stock items, including after leaving an unpaid checkout. Returning from sign-in restores the guest selection for that checkout. Out-of-stock items stay unchecked and disabled. The estimated total includes only checked items.
 - When a stock check finds fewer units than requested, the bag saves the lower quantity and shows the previous and updated counts. Restocking never raises quantities automatically. Sold-out lines stay in the bag for size changes.

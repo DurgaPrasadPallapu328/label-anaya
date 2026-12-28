@@ -88,12 +88,15 @@ test('gallery renders empty, legacy single, and multiple images with unique acce
   const single = renderToStaticMarkup(React.createElement(ProductImageGallery, { images: [{ id: 'main', src: images[0].src, alt: products[0].name, label: 'Main' }] }));
   assert.equal((single.match(/aria-pressed=/g) || []).length, 1);
   assert.ok(!single.includes('>Next</button>'));
+  assert.ok(!single.includes('aria-label="Next image"'), 'a single image needs no gallery arrows');
   const html = renderToStaticMarkup(React.createElement('div', null,
     React.createElement(ProductImageGallery, { images }),
     React.createElement(ProductImageGallery, { images })));
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
   assert.equal(new Set(ids).size, ids.length);
   assert.equal((html.match(/aria-pressed="true"/g) || []).length, 2);
+  assert.equal((html.match(/aria-label="Next image"/g) || []).length, 4, 'main and enlarged views have labelled next controls');
+  assert.equal((html.match(/aria-label="Previous image"/g) || []).length, 4, 'main and enlarged views have labelled previous controls');
   for (const match of html.matchAll(/aria-(?:controls|labelledby)="([^"]+)"/g)) assert.ok(ids.includes(match[1]));
 });
 

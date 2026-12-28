@@ -8,6 +8,7 @@ import { NavigationBrandLoader } from "@/components/ui/navigation-brand-loader";
 import { Suspense } from "react";
 import { SessionProvider } from "@/components/auth/session-provider";
 import { CartSessionBridge } from "@/components/cart/cart-session-bridge";
+import { MobileBackNavigation } from "@/components/ui/mobile-back-navigation";
 import type { Metadata } from "next";
 import "./globals.css";
 
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <SessionProvider><CartSessionBridge /><WishlistBridge /><NavigationBrandLoader>
           <a className="skip-link" href="#main-content">Skip to content</a>
           <Header />
+          <Suspense fallback={null}><MobileBackNavigation /></Suspense>
           <Suspense fallback={<BrandLoader />}>{children}</Suspense>
           <CartDrawer />
           <WhatsAppContact />

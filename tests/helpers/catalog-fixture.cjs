@@ -12,7 +12,7 @@ const products = categories.slice(0, 4).map((category, index) => ({
   sellingPricePaise: 159900, description: 'Browser fixture for layout and local shopping checks.',
   fabric: 'Cotton', careInstructions: 'Gentle wash', fit: 'Regular fit',
   variants: ['S', 'M', 'L'].map(size => ({ id: `variant-${index}-${size}`, size, stockQuantity: size === 'L' ? 0 : 5, isActive: true })),
-  images: ['front_view', 'back_view'].map((role, sortOrder) => ({
+  images: ['front_view', 'back_view', 'side_view'].map((role, sortOrder) => ({
     id: `image-${index}-${sortOrder}`, role, sortOrder,
     url: `https://res.cloudinary.com/a0xviobv/image/upload/responsive-test-${sortOrder}.svg`,
   })),

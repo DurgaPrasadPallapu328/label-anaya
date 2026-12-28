@@ -20,18 +20,14 @@ Module._load = function(name, ...args) {
   return originalLoad.call(this, name, ...args);
 };
 
-test('immediate two-second curved delivery, dynamic target, mobile trigger, cancellation and reduced motion', async () => {
+test('bird delivery updates the badge without opening the cart, including cancellation and reduced motion', async () => {
   let cleanup;
   const originalRef = React.useRef, originalEffect = React.useEffect;
   React.useRef = () => ({ current: undefined });
   React.useEffect = effect => { cleanup = effect(); };
   let layers = [], animations = [], opens = 0, reduced = false, drawer = false, offscreenSource = false;
-  let shiftX = 0, shiftY = 0, released = 0;
-  const delays = new Map(), listeners = new Map(), motionListeners = new Map();
-  let delayId = 0;
-  const originalTimeout = globalThis.setTimeout, originalClearTimeout = globalThis.clearTimeout;
-  globalThis.setTimeout = (callback, duration) => { assert.equal(duration, 1000); delays.set(++delayId, callback); return delayId; };
-  globalThis.clearTimeout = id => delays.delete(id);
+  let shiftX = 0, shiftY = 0, released = 0, targetAvailable = true, animationFails = false;
+  const listeners = new Map(), motionListeners = new Map();
   const bounds = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height, width, height });
   class Element {
     constructor(tag = 'div') { this.tag = tag; this.style = {}; this.children = []; this.isConnected = true; }
@@ -49,6 +45,7 @@ test('immediate two-second curved delivery, dynamic target, mobile trigger, canc
       return offscreenSource ? bounds(16, -950, 260, 750) : bounds(16, -80, 260, 1080);
     }
     animate(frames, options) {
+      if (animationFails) throw new Error('Animation unavailable');
       let finish, reject;
       const finished = new Promise((yes, no) => { finish = yes; reject = no; });
       const animation = { element: this, frames, options, finished, finish, currentTime: 0, startTime: 50,
@@ -66,7 +63,7 @@ test('immediate two-second curved delivery, dynamic target, mobile trigger, canc
     removeEventListener: name => listeners.delete(name), dispatchEvent: () => { opens++; },
   };
   globalThis.document = {
-    activeElement: null, hidden: false, querySelectorAll: () => [target],
+    activeElement: null, hidden: false, querySelectorAll: () => targetAvailable ? [target] : [],
     querySelector: selector => selector === '.site-header' ? header : selector.includes('dialog') || selector.includes('cart-drawer') ? (drawer ? {} : null) : null,
     createElement: tag => new Element(tag), body: { append: element => layers.push(element) },
     addEventListener() {}, removeEventListener() {},
@@ -109,9 +106,9 @@ test('immediate two-second curved delivery, dynamic target, mobile trigger, canc
     assert.equal(animations.at(-1).frames[0].transform, 'translate(0,0)');
     assert.equal(animations.at(-1).frames.at(-1).transform, 'translate(-20px,8px)');
     flight.finish(); await flush();
-    assert.equal(released, 1); assert.equal(layers.length, 0); assert.equal(opens, 0); assert.equal(delays.size, 1);
-    for (const [id, callback] of delays) { delays.delete(id); callback(); }
-    await flush(); assert.equal(opens, 1); assert.equal(listeners.size, 0);
+    assert.equal(released, 1); assert.equal(layers.length, 0); assert.equal(opens, 0);
+    animations.filter(animation => [200, 225].includes(animation.options.duration)).forEach(animation => animation.finish());
+    await flush(); assert.equal(opens, 0); assert.equal(listeners.size, 0);
 
     // Mobile launches from the visible purchase control, carrying the selected offscreen image.
     shiftX = 0; shiftY = 0; offscreenSource = true;
@@ -130,17 +127,27 @@ test('immediate two-second curved delivery, dynamic target, mobile trigger, canc
     fly(source, trigger);
     assert.ok(older.cancelled); assert.equal(layers.length, 1);
     listeners.get('label-anaya:open-cart')(); await flush();
-    assert.equal(layers.length, 0); assert.equal(delays.size, 0);
+    assert.equal(layers.length, 0); assert.equal(opens, 0);
 
     fly(source, trigger); reduced = true;
     motionListeners.get('change')(); await flush();
-    assert.equal(layers.length, 0); assert.equal(opens, 2);
+    assert.equal(layers.length, 0); assert.equal(opens, 0);
     animations = [];
-    fly(source, trigger); assert.equal(animations.length, 0); assert.equal(opens, 3);
+    fly(source, trigger); assert.equal(animations.length, 0); assert.equal(opens, 0);
     reduced = false; drawer = true;
-    fly(source, trigger); assert.equal(opens, 3); assert.equal(layers.length, 0);
+    fly(source, trigger); assert.equal(opens, 0); assert.equal(layers.length, 0);
+    drawer = false;
+    for (const fallback of ['missing image', 'missing target', 'animation error']) {
+      const before = released;
+      source.complete = fallback !== 'missing image';
+      targetAvailable = fallback !== 'missing target';
+      animationFails = fallback === 'animation error';
+      fly(source, trigger, () => released++);
+      await flush();
+      assert.equal(released, before + 1, `${fallback} still reveals the badge`);
+      assert.equal(layers.length, 0); assert.equal(opens, 0);
+    }
   } finally {
     cleanup?.(); React.useRef = originalRef; React.useEffect = originalEffect;
-    globalThis.setTimeout = originalTimeout; globalThis.clearTimeout = originalClearTimeout;
   }
 });
