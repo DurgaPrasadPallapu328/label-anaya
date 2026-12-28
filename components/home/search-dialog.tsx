@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { productIsUnavailable, type Product } from "@/lib/products";
+import { normalizeSearch, type Suggestion } from "@/lib/search";
 import { formatCartMoney } from "@/lib/cart/domain";
 import { WishlistHeart } from "@/components/shop/wishlist-controls";
 import Link from "next/link";
@@ -19,33 +19,35 @@ export function SearchDialog() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [products, setProducts] = useState<Product[] | null>(null);
+  const [products, setProducts] = useState<Suggestion[] | null>(null);
   const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     if (!open || products) return;
     const controller = new AbortController();
     async function loadProducts() {
       try {
-        const response = await fetch("/api/products", { signal: controller.signal });
+        const response = await fetch("/api/search", { signal: controller.signal });
+        if (!response.ok) throw new Error("Search unavailable");
         const result = await response.json();
-        if (!result.success) setError(result.message);
-        else setProducts(result.data);
+        if (!result.success || !Array.isArray(result.data)) throw new Error("Invalid search response");
+        if (!controller.signal.aborted) setProducts(result.data);
       } catch {
         if (!controller.signal.aborted) setError("Unable to load products. Please try again.");
       }
     }
     void loadProducts();
     return () => controller.abort();
-  }, [open, products]);
+  }, [open, products, retry]);
 
-  const normalizedQuery = query.trim().toLocaleLowerCase().replace(/[^a-z0-9]/g, "");
-  const matches = (name: string) => name.toLocaleLowerCase().replace(/[^a-z0-9]/g, "").includes(normalizedQuery);
+  const normalizedQuery = normalizeSearch(query);
+  const matches = (name: string) => normalizeSearch(name).includes(normalizedQuery);
   const categoryResults = navigationCategories.filter((category) => matches(category.name)).map((category) => ({
     productId: null, key: "category-" + category.slug, name: category.name, href: "/shop/" + category.slug, group: "Categories", image: null as string | null, price: null as number | null, unavailable: false,
   }));
   const productResults = (products ?? []).filter((product) => matches(product.name)).map((product) => ({
-    productId: product.id, key: "product-" + product.id, name: product.name, href: "/products/" + product.slug, group: "Products", image: product.image || "/images/product-placeholder.svg", price: product.price, unavailable: productIsUnavailable(product),
+    productId: product.id, key: "product-" + product.id, name: product.name, href: "/products/" + product.slug, group: "Products", image: product.image || "/images/product-placeholder.svg", price: product.price, unavailable: product.unavailable,
   }));
   const results = [...new Map([...categoryResults, ...productResults].map((result) => [result.key, result])).values()];
 
@@ -192,7 +194,7 @@ export function SearchDialog() {
           </header>
           <div ref={resultsPane} className="search-results-pane">
             <p className="search-status text-sm text-muted" role="status" aria-live="polite" aria-atomic="true">
-              {normalizedQuery
+              {normalizedQuery && products
                 ? `${results.length} matching results`
                 : "Explore products and categories"}
             </p>
@@ -219,7 +221,11 @@ export function SearchDialog() {
                 </div>
               ))}
             </div>
-            {error && <p role="alert">{error}</p>}
+            {error && <p role="alert">{error} <button type="button" className="underline" onClick={() => {
+              setError("");
+              setRetry(value => value + 1);
+              input.current?.focus();
+            }}>Retry</button></p>}
             {!products && !error && <p role="status">Loading products...</p>}
             {products && results.length === 0 && <p className="search-empty text-lg">No matching products found. Try another name or category.</p>}
           </div>
