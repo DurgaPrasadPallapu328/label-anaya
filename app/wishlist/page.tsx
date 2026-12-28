@@ -12,7 +12,6 @@ export default function WishlistPage() {
   return (
     <main id="main-content" className="wishlist-page mx-auto w-full max-w-7xl px-3 sm:px-6">
       <div className="wishlist-heading">
-        <h1>My Wishlist</h1>
         <WishlistCount />
         <Link href="/shop">Continue shopping <Icon name="arrow" className="size-4" /></Link>
       </div>

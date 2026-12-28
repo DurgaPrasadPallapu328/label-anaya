@@ -221,7 +221,7 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
   const addHref = `/account/addresses/new?returnTo=${checkoutReturn}`;
   const loadingCheckout = !error && cart.pending && !cart.items.length;
 
-  return <section className="mx-auto min-w-0 max-w-6xl wrap-anywhere"><h1 className="mb-4 text-2xl text-olive sm:text-3xl">Checkout</h1>
+  return <section className="mx-auto min-w-0 max-w-6xl wrap-anywhere">
     {!direct && cart.items.map(item => item.adjustedFrom && getCartQuantityLimit(item.product) > 0 ?
       <p key={item.id} role="status" className="mb-4 rounded-lg bg-peach p-4">
         {item.product.name} {item.product.size} - Quantity updated from {item.adjustedFrom} to {item.quantity} due to limited stock. Please review the total before paying.

@@ -3,12 +3,6 @@
   text-align: center;
   padding: 2.25rem 0 1.875rem;
 }
-.wishlist-heading h1 {
-  color: #383f1c;
-  font-size: clamp(2rem, 3vw, 2.75rem);
-  line-height: 1.12;
-  letter-spacing: -.03em;
-}
 .wishlist-count, .wishlist-heading a, .wishlist-tools, .wishlist-card a p {
   font-family: Arial, Helvetica, sans-serif;
 }
@@ -17,7 +11,6 @@
   align-items: center;
   justify-content: center;
   gap: .875rem;
-  margin-top: .65rem;
   color: #756247;
   font-size: .6875rem;
   text-transform: uppercase;
