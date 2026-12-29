@@ -1,11 +1,15 @@
 import type { AuthFields, FieldErrors } from "./types";
 
-const passwordError = "Use 8–128 characters without spaces.";
+export const passwordError = "Use exactly 8 characters with at least one letter, one digit and one special character, without spaces.";
 export function validResetToken(token: unknown): token is string {
   return typeof token === "string" && /^[A-Za-z0-9_-]{43}$/.test(token);
 }
 
 export function validPassword(value: string) {
+  return /^(?=.*\p{L})(?=.*\p{Nd})(?=.*[\p{P}\p{S}])[\p{L}\p{Nd}\p{P}\p{S}]{8}$/u.test(value);
+}
+
+function existingPassword(value: string) {
   return value.length >= 8 && value.length <= 128 && !/\s/.test(value);
 }
 
@@ -29,7 +33,9 @@ export function validateAuth(action: string, input: Record<string, unknown>) {
   }
   for (const key of action === "change-password" ? ["currentPassword", "newPassword"] : action === "reset-password" ? ["newPassword"] : ["login", "register"].includes(action) ? ["password"] : []) {
     data[key] = value(key); // Passwords are deliberately never trimmed.
-    if (!validPassword(data[key])) errors[key] = passwordError;
+    if (action === "login" || key === "currentPassword") {
+      if (!existingPassword(data[key])) errors[key] = "Enter your password without spaces.";
+    } else if (!validPassword(data[key])) errors[key] = passwordError;
   }
   if (["register", "change-password", "reset-password"].includes(action) && "confirmPassword" in input && value("confirmPassword") !== (data.newPassword ?? data.password)) errors.confirmPassword = "Passwords do not match.";
   if (action === "change-password" && data.currentPassword === data.newPassword) errors.newPassword = "Choose a different new password.";

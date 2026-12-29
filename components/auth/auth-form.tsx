@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { authRequest, AuthError } from "@/lib/auth/client";
-import { safeReturnTo, validateAuth } from "@/lib/auth/validation";
+import { passwordError, safeReturnTo, validateAuth } from "@/lib/auth/validation";
 import type { AuthAction, FieldErrors } from "@/lib/auth/types";
 import { validatePhoneField } from "./validate-phone-field";
 import { FormField, type Field } from "./form-field";
@@ -14,7 +14,7 @@ import { useCooldown } from "./use-cooldown";
 
 type FormAction = Extract<AuthAction, "login" | "register" | "change-password" | "verify-email">;
 const email: Field = { name: "email", label: "Email address", type: "email", autoComplete: "email" };
-const password: Field = { name: "password", label: "Password", type: "password", autoComplete: "current-password", help: "Use 8–128 characters without spaces." };
+const password: Field = { name: "password", label: "Password", type: "password", autoComplete: "current-password", help: passwordError };
 const newPassword: Field = { ...password, name: "newPassword", label: "New password", autoComplete: "new-password" };
 const confirmation: Field = { ...newPassword, name: "confirmPassword", label: "Confirm password", help: undefined };
 const fields: Record<FormAction, Field[]> = {
@@ -25,7 +25,7 @@ const fields: Record<FormAction, Field[]> = {
     email, { name: "phone", label: "Phone number", type: "tel", autoComplete: "tel", required: false },
     { ...password, autoComplete: "new-password" }, confirmation,
   ],
-  "change-password": [{ ...password, name: "currentPassword", label: "Current password" }, newPassword, confirmation],
+  "change-password": [{ ...password, name: "currentPassword", label: "Current password", help: undefined }, newPassword, confirmation],
   "verify-email": [],
 };
 const labels: Record<FormAction, string> = { login: "Sign in", register: "Create account", "change-password": "Change password", "verify-email": "Verify Email" };
@@ -67,6 +67,7 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
   const [success, setSuccess] = useState("");
   const [invalidLink, setInvalidLink] = useState(false);
   const cooldown = useCooldown();
+  const errorField = action === "login" ? "password" : action === "change-password" ? "newPassword" : null;
   const returnTo = search.get("returnTo") ? `?returnTo=${encodeURIComponent(safeReturnTo(search.get("returnTo")))}` : "";
   const prefill = useSyncExternalStore(
     () => () => {},
@@ -87,7 +88,7 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
     if (Object.keys(validated.errors).length) {
       const firstInvalid = fields[action].find(field => validated.errors[field.name]);
       if (firstInvalid) form.querySelector<HTMLInputElement>(`[name="${firstInvalid.name}"]`)?.focus();
-      setError("Please check the highlighted fields.");
+      if (!errorField) setError("Please check the highlighted fields.");
       return;
     }
     lock.current = true; setBusy(true);
@@ -117,8 +118,11 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
       }
     } catch (cause) {
       const failure = cause instanceof AuthError ? cause : new AuthError("Unable to complete your request. Please try again.", 0);
-      setError(failure.message); setErrors(failure.fields);
-      if (action === "change-password" && failure.status === 403) setErrors({ currentPassword: "The current password is incorrect." });
+      const fieldErrors = action === "change-password" && failure.status === 403
+        ? { currentPassword: "The current password is incorrect." }
+        : failure.fields;
+      setErrors(fieldErrors);
+      if (!errorField || !fields[action].some(field => fieldErrors[field.name])) setError(failure.message);
       if (failure.status === 429) cooldown.start(failure.retryAfter);
       if (action === "verify-email" && failure.status === 400 && failure.message !== "Choose a different password.") setInvalidLink(true);
     } finally { lock.current = false; setBusy(false); }
@@ -129,12 +133,13 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
     {action === "login" && search.get("registered") === "1" && <p className="auth-notice" role="status">Your account has been created. Sign in to verify your email.</p>}
     {success ? <div className="auth-notice" role="status">{success}</div> : !invalidLink && <form key={prefill ? "registered-prefill" : action} noValidate onSubmit={submit} className="auth-form" aria-label={labels[action]} aria-busy={busy}>
       <fieldset disabled={busy} className="auth-fields">{fields[action].map(field => <FormField key={field.name} value={field.type === "tel" ? phone : undefined} onValueChange={field.type === "tel" ? setPhone : undefined} field={{ ...field, defaultValue: prefill && (field.name === "email" || field.name === "password") ? prefill[field.name] : field.defaultValue }} error={errors[field.name]}>
+        {field.name === errorField && error && <p role="alert" className="auth-error">{error}</p>}
         {action === "login" && field.name === "password" && <div className="auth-recovery"><Link href={`/register${returnTo}`}>Create an account</Link><Link href="/forgot-password">Forgot password?</Link></div>}
       </FormField>)}</fieldset>
       {action === "register" && <nav className="auth-links" aria-label="Account options"><Link href={`/login${returnTo}`}>Sign in</Link></nav>}
       <button className="auth-button" type="submit" disabled={busy || cooldown.remaining > 0}>{busy ? "Please wait…" : cooldown.remaining ? `Try again in ${cooldown.remaining}s` : labels[action]}</button>
     </form>}
-    <p role="alert" className="auth-error">{error}</p>
+    {!errorField && <p role="alert" className="auth-error">{error}</p>}
     {invalidLink && <p className="auth-help">This link may have expired or already been used. Sign in and request a fresh verification email from My Account.</p>}
     {action !== "login" && action !== "register" && action !== "change-password" && <nav className="auth-links" aria-label="Account options">
       <Link href={`/login${returnTo}`}>Sign in</Link>

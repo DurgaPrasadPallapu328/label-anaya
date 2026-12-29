@@ -90,9 +90,9 @@ try {
   assert.deepEqual(await run('[...document.querySelectorAll("main:has([name=newPassword]) .auth-password input")].map(e=>e.type)'), ["text","password"]);
   await fill("newPassword","previous password"); await fill("confirmPassword","previous password");
   await submit(); await shown("different from your previous password");
-  await fill("newPassword","exact-password"); await submit(); await shown("Passwords do not match");
-  await fill("confirmPassword","exact-password"); await submit(); await shown("Password Reset Successful");
-  assert.deepEqual(await run("calls.at(-1)"), { token: "r".repeat(43), newPassword: "exact-password" });
+  await fill("newPassword","Test@123"); await submit(); await shown("Passwords do not match");
+  await fill("confirmPassword","Test@123"); await submit(); await shown("Password Reset Successful");
+  assert.deepEqual(await run("calls.at(-1)"), { token: "r".repeat(43), newPassword: "Test@123" });
   assert.ok(await run('!location.search && !JSON.stringify([history.state,localStorage,sessionStorage]).includes("r".repeat(43))'));
   await click("main a"); await wait('location.pathname === "/login"');
   console.log("Recovery browser checks passed with isolated upstream fixtures.");

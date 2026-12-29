@@ -28,7 +28,7 @@ async function call(action, data, options = {}) {
   assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
   return response;
 }
-const credentials = { email: 'test@example.invalid', password: 'test-password12' };
+const credentials = { email: 'test@example.invalid', password: 'Test@123' };
 try {
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('Owned fixture server startup timed out')), 60000);
@@ -63,17 +63,17 @@ try {
   const known = await (await call('forgot-password', { email: credentials.email })).json();
   assert.deepEqual(await (await call('forgot-password', { email: 'unknown@example.invalid' })).json(), known);
   assert.equal((await call('forgot-password', { email: 'offline@example.invalid' })).status, 503);
-  assert.equal((await call('change-password', { currentPassword: 'wrong-password12', newPassword: 'new-password123' })).status, 403);
-  const changed = await call('change-password', { currentPassword: credentials.password, newPassword: 'new-password123' });
+  assert.equal((await call('change-password', { currentPassword: 'wrong-password12', newPassword: 'Next@456' })).status, 403);
+  const changed = await call('change-password', { currentPassword: credentials.password, newPassword: 'Next@456' });
   assert.equal(changed.status, 200); assert.match(changed.headers.get('set-cookie'), /Max-Age=0/);
   assert.equal((await call('me')).status, 401);
   cookie = '';
-  assert.equal((await call('reset-password', { token: 'b'.repeat(64), newPassword: 'new-password123' })).status, 400);
+  assert.equal((await call('reset-password', { token: 'b'.repeat(64), newPassword: 'Next@456' })).status, 400);
   assert.equal((await call('verify-reset-otp', { email: credentials.email, otp: '000000' })).status, 400);
   const verified = await call('verify-reset-otp', { email: credentials.email, otp: '012345' });
   assert.equal(verified.headers.has('set-cookie'), false);
   const { resetToken } = await verified.json();
-  const reset = await call('reset-password', { token: resetToken, newPassword: 'new-password123' });
+  const reset = await call('reset-password', { token: resetToken, newPassword: 'Next@456' });
   assert.equal(reset.status, 200); assert.match(reset.headers.get('set-cookie'), /Max-Age=0/);
   const failedLogoutLogin = await call('login', { ...credentials, email: 'logout-failure@example.invalid' });
   cookie = failedLogoutLogin.headers.get('set-cookie').split(';')[0];

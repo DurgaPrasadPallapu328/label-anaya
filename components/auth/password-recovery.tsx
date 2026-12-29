@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { authRequest, AuthError } from "@/lib/auth/client";
 import type { FieldErrors } from "@/lib/auth/types";
-import { validateAuth, validResetToken } from "@/lib/auth/validation";
+import { passwordError, validateAuth, validResetToken } from "@/lib/auth/validation";
 import { clearLoginPrefill } from "./auth-form";
 import { AuthShell } from "./auth-shell";
 import { FormField } from "./form-field";
@@ -215,7 +215,7 @@ export function PasswordRecovery() {
             </div>
           </>}
           {step === "password" && <>
-            <FormField field={{ name: "newPassword", type: "password", label: "New Password", autoComplete: "new-password", help: "Use 8 to 128 characters without spaces." }} error={fields.newPassword} />
+            <FormField field={{ name: "newPassword", type: "password", label: "New Password", autoComplete: "new-password", help: passwordError }} error={fields.newPassword} />
             <FormField field={{ name: "confirmPassword", type: "password", label: "Confirm New Password", autoComplete: "new-password" }} error={fields.confirmPassword} />
           </>}
         </fieldset>
