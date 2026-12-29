@@ -1,5 +1,6 @@
 "use client";
 import { StockMessage } from "@/components/shop/stock-message";
+import { DeliveryEstimate } from "@/components/shop/delivery-estimate";
 
 import { bagPath } from "@/lib/checkout/buy-now";
 import Link from "next/link";
@@ -172,6 +173,7 @@ export function CartDrawer() {
             <div><dt>Shipping</dt><dd className={styles.note}>At checkout</dd></div>
             <div className={styles.total}><dt>Estimated Total</dt><dd><strong>{formatCartMoney(subtotal)}</strong></dd></div>
           </dl>
+          <DeliveryEstimate />
           <button type="button" disabled={pending || !selected.length || needsAdjustment || status === "loading" || (!!user && accountId !== user.id)} onClick={() => {
             panel.current?.close();
             navigateWithBrandLoader(user ? bagPath(selected.map(item => item.id)) : drawerLoginPath(selectedKeys));

@@ -1,6 +1,7 @@
 "use client";
 
 import { VerificationReminder } from "@/components/auth/verification-reminder";
+import { DeliveryEstimate } from "./delivery-estimate";
 import Link from "next/link";
 import { bagPath, checkoutPath } from "@/lib/checkout/buy-now";
 import type { CartLine } from "@/lib/cart/domain";
@@ -287,6 +288,7 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
       </div>
       <aside aria-label="Order summary" className="min-w-0 rounded-xl bg-peach p-4 sm:p-5">
         <h2 className="text-xl text-olive">Order summary</h2>
+        <DeliveryEstimate />
         <dl className="mt-5 space-y-2 border-t border-olive/20 pt-4"><div className="flex justify-between"><dt>Subtotal</dt><dd>{formatCartMoney(review.subtotalPaise)}</dd></div>{currentPreview ? <><div className="flex justify-between"><dt>Shipping</dt><dd>{formatCartMoney(currentPreview.shippingPaise)}</dd></div><div className="flex justify-between"><dt>Discount</dt><dd>-{formatCartMoney(currentPreview.discountPaise)}</dd></div><div className="flex justify-between text-xl font-semibold"><dt>Final total</dt><dd>{inr(currentPreview.totalPaise)}</dd></div></> : <div><dt className="sr-only">Final total</dt><dd>{!selected ? "Select a delivery address to confirm your total." : needsVerification ? "Shipping, discounts and final total will be confirmed after email verification." : error || reviewNotice ? "Total not confirmed." : "Confirming final total..."}</dd></div>}</dl>
         {!currentPreview && selected && !needsVerification && !busy && !paying && (error || reviewNotice) &&
           <button type="button" onClick={() => void loadPreview()} className="mt-3 min-h-11 underline">Retry order preview</button>}

@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import type { Product } from "@/lib/products";
 import { useSizeGuide } from "./size-guide";
+import { DeliveryEstimate, deliveryWindow } from "./delivery-estimate";
 import { getWhatsAppUrl } from "@/lib/whatsapp";
 import "./product-information.css";
 
@@ -17,7 +18,7 @@ export function ProductBenefitsStrip({ onOpen, controls }: { onOpen: (topic: Top
   const supportUrl = getWhatsAppUrl(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER);
   const support = <><BenefitIcon kind="support" /><span><span className="product-benefit-label">Need Assistance?</span><span className="product-benefit-copy">{supportUrl ? "We're here to help" : "Support details will be updated soon"}</span></span></>;
   return <div className="product-benefits" role="group" aria-label="Shopping information">
-    <button type="button" aria-controls={controls.delivery} onClick={() => onOpen("delivery")}><BenefitIcon kind="delivery" /><span><span className="product-benefit-label">Delivery Information</span><span className="product-benefit-copy">View delivery details</span></span></button>
+    <button type="button" aria-controls={controls.delivery} onClick={() => onOpen("delivery")}><BenefitIcon kind="delivery" /><span><span className="product-benefit-label">Estimated delivery</span><span className="product-benefit-copy">{deliveryWindow}</span></span></button>
     <button type="button" aria-haspopup="dialog" onClick={openGuide}><BenefitIcon kind="fit" /><span><span className="product-benefit-label">Find Your Fit</span><span className="product-benefit-copy">Explore our size guide</span></span></button>
     {supportUrl ? <a href={supportUrl} target="_blank" rel="noopener noreferrer">{support}</a> : <div className="product-benefit-unavailable">{support}</div>}
   </div>;
@@ -36,7 +37,7 @@ export function ProductInformationAccordion({ product, categoryName }: { product
     }).map(([label, value]) => value && <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl> },
     { key: "care", title: "Fabric & Care", content: <p>{[product.fabric, product.careInstructions].filter(Boolean).join(" - ") || "Fabric and care details will be updated soon."}</p> },
     { key: "fit", title: "Size & Fit", content: <>{!!sizes?.length && <p>Available sizes: {sizes.join(", ")}.</p>}<p>{product.fit || "Verified measurements and fit details will be updated soon."}</p></> },
-    { key: "delivery", title: "Delivery Information", content: <p>Delivery details will be confirmed during checkout.</p> },
+    { key: "delivery", title: "Delivery Information", content: <DeliveryEstimate /> },
   ];
   function open(topic: Topic) {
     setExpanded(previous => new Set([...previous, topic]));
