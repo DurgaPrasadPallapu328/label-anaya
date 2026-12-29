@@ -166,3 +166,15 @@ input.auth-verify-email { font: inherit; font-weight: 700; }
 @media (min-width: 48rem) {
   #main-content.account-dashboard { width: min(100% - 4rem, 62rem); }
 }
+
+.phone-field { position: relative; display: flex; min-width: 0; font-family: Arial, sans-serif; }
+.phone-field .phone-prefix { display: flex; align-items: center; gap: .4rem; flex-shrink: 0; border: 1px solid #454f2073; border-radius: .3rem 0 0 .3rem; background: #f6ecdf; color: #454f20; padding: 0 .65rem; cursor: pointer; }
+.phone-field > input { border-radius: 0 .3rem .3rem 0; border-left: 0; }
+.phone-field svg { width: 1.4rem; flex-shrink: 0; border-radius: 2px; }
+.phone-menu { position: absolute; top: calc(100% + .35rem); inset-inline: 0; z-index: 10; padding: .55rem; background: #fffaf5; border: 1px solid #454f2050; border-radius: .5rem; box-shadow: 0 .5rem 1.5rem #24130922; }
+.phone-menu [role=listbox] { max-height: min(14rem, 35dvh); overflow-y: auto; overscroll-behavior: contain; margin-top: .35rem; }
+.phone-menu [role=option] { cursor: pointer; display: flex; align-items: center; gap: .65rem; min-height: 2.8rem; padding: .45rem .55rem; border-radius: .25rem; }
+.phone-menu [role=option] span:last-child { margin-left: auto; color: #454f20; }
+.phone-menu [aria-selected=true] { font-weight: bold; }
+.phone-menu [data-active=true], .phone-menu [role=option]:hover { background: #f1e6d7; }
+.phone-menu p { padding: .75rem; }

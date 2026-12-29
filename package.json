@@ -17,6 +17,8 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "country-flag-icons": "^1.6.20",
+    "libphonenumber-js": "^1.13.19",
     "next": "16.4.5",
     "react": "19.3.0",
     "react-dom": "19.3.0"

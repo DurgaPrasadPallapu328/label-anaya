@@ -2,7 +2,7 @@
 
 import { useWishlist } from "@/lib/wishlist";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useClientPathname } from "@/components/ui/use-client-pathname";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
 import { navigationCategories } from "@/lib/categories";
@@ -12,7 +12,7 @@ import { AccountNavigation } from "@/components/auth/account-navigation";
 
 export function MobileMenu() {
   const { ids } = useWishlist();
-  const pathname = usePathname();
+  const pathname = useClientPathname();
   const { itemCount } = useCart();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);

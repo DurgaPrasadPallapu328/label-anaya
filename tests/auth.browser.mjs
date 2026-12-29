@@ -60,7 +60,7 @@ async function intercept(event) {
     if (failLogout) return respond(event, { error: 'Unable to revoke session.' }, 503);
     signedIn = false; return respond(event, null, 204);
   }
-  if (action === 'change-password' && body.currentPassword === 'wrong password12') return respond(event, { error: 'Incorrect current password.' }, 403);
+  if (action === 'change-password' && body.currentPassword === 'wrong-password12') return respond(event, { error: 'Incorrect current password.' }, 403);
   if (action === 'reset-password' && body.token !== 'r'.repeat(43)) return respond(event, { code: 'INVALID_RESET_TOKEN' }, 400);
   if (['change-password', 'reset-password'].includes(action)) { signedIn = false; return respond(event, { message: 'Password updated.' }); }
   throw new Error(`Unexpected auth action: ${action}`);
@@ -153,7 +153,7 @@ async function clickInput(name) {
   await browser.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
 }
 async function login() {
-  await navigate('/login'); await fill({ email: user.email, password: 'test password12' }); await submit();
+  await navigate('/login'); await fill({ email: user.email, password: 'test-password12' }); await submit();
   await wait('location.pathname === "/"');
 }
 async function layout(label) {
@@ -182,7 +182,8 @@ async function layout(label) {
   })()`, `${label}: compact centered card`);
   await check(`(() => {
     const inputs = [...document.querySelectorAll('.auth-field input')];
-    return inputs.every(input => Math.abs(input.getBoundingClientRect().width - inputs[0].getBoundingClientRect().width) <= 1 && input.getBoundingClientRect().height >= 44)
+    return inputs.every(input => Math.abs((input.closest('.phone-field') || input).getBoundingClientRect().width - inputs[0].getBoundingClientRect().width) <= 1 && input.getBoundingClientRect().height >= 44)
+      && [...document.querySelectorAll('.phone-prefix')].every(button => button.offsetHeight >= 44 && button.offsetWidth >= 44)
       && [...document.querySelectorAll('.auth-password')].every(field => {
         const input = field.querySelector('input').getBoundingClientRect(), button = field.querySelector('button').getBoundingClientRect();
         return button.width >= 44 && button.height >= 44 && button.left >= input.left && button.right <= input.right && button.top >= input.top && button.bottom <= input.bottom
@@ -303,33 +304,48 @@ try {
   await navigate('/register'); await submit();
   await wait('document.querySelector("[name=firstName]").getAttribute("aria-invalid") === "true"');
   await check('document.querySelector("[name=firstName]").getAttribute("aria-invalid") === "true" && document.activeElement.name === "firstName"', 'inline validation focuses first invalid field');
-  await fill({ firstName: ' Test ', lastName: ' Customer ', email: 'mail-unavailable@example.invalid', phone: '+14155552671', password: '  test password12  ', confirmPassword: 'different' });
+  await check('document.querySelector(".phone-prefix").textContent.includes("+91")', 'phone defaults to India');
+  await evaluate('document.querySelector(".phone-prefix").click()');
+  await wait('document.activeElement.role === "combobox"');
+  await browser.send('Input.insertText', {text:'+44'});
+  await wait('document.querySelector(".phone-menu [role=option]")?.textContent.includes("+44")');
+  await check('[...document.querySelectorAll(".phone-menu [role=option]")].every(el => el.textContent.includes("+44"))', 'country search filters by dial code');
+  await evaluate('document.querySelector(".phone-menu [role=option]").click()');
+  await wait('document.activeElement.name === "phone" && document.querySelector(".phone-prefix").textContent.includes("+44")');
+  await evaluate('document.querySelector(".phone-prefix").click()');
+  await wait('document.activeElement.role === "combobox"');
+  await browser.send('Input.insertText', {text:'India'});
+  await wait('document.querySelector(".phone-menu [role=option]")?.textContent.includes("+91")');
+  await browser.send('Input.dispatchKeyEvent', {type:'keyDown', key:'Enter'});
+  await wait('document.activeElement.name === "phone" && document.querySelector(".phone-prefix").textContent.includes("+91")');
+  await fill({ firstName: ' Test ', lastName: ' Customer ', email: 'mail-unavailable@example.invalid', phone: '+14155552671', password: 'test-password12', confirmPassword: 'different' });
   const beforeInvalid = mutationCount; await submit();
   await wait('document.querySelector("[name=confirmPassword]").getAttribute("aria-invalid") === "true"');
   await check('document.querySelector("[name=confirmPassword]").getAttribute("aria-invalid") === "true"', 'confirmation mismatch stays local');
   assert.equal(mutationCount, beforeInvalid);
-  await fill({ confirmPassword: '  test password12  ' });
+  await fill({ confirmPassword: 'test-password12' });
   await evaluate('document.querySelector(".auth-password button").click()');
   await check('document.querySelector("[name=password]").type === "text"', 'password visibility control works');
   const beforeRegistration = meCount();
   await submit(); await wait('location.pathname === "/login" && !!document.querySelector("[name=email]")');
   await check(text('account has been created') + ' && ' + text('could not send'), 'registration mail failure still confirms existing account');
-  await check('document.querySelector("[name=email]").value === "mail-unavailable@example.invalid" && document.querySelector("[name=password]").value === "  test password12  "', 'registration returns to login with the new account details filled in');
+  await check('document.querySelector("[name=email]").value === "mail-unavailable@example.invalid" && document.querySelector("[name=password]").value === "test-password12"', 'registration returns to login with the new account details filled in');
   assert.equal(signedIn, false);
   const registration = requests.findLast(request => request.action === 'register').body;
-  assert.equal(registration.password, '  test password12  ');
+  assert.equal(registration.phone, '+14155552671');
+  assert.equal(registration.password, 'test-password12');
   assert.ok(!('confirmPassword' in registration) && !('role' in registration));
   await settle();
   assert.equal(meCount(), beforeRegistration, 'successful registration creates no session and makes no me request');
   report.checks.push('registration success returns to login with filled details and makes no session requests');
   console.log('Registration: validation, password controls and mail failure passed');
-  await navigate('/register'); await fill({ firstName: 'Test', email: 'existing@example.invalid', password: 'test password12', confirmPassword: 'test password12' }); await submit();
+  await navigate('/register'); await fill({ firstName: 'Test', email: 'existing@example.invalid', password: 'test-password12', confirmPassword: 'test-password12' }); await submit();
   await wait(text('already registered')); await check(`!document.querySelector('a[href="/forgot-password"]') && !!document.querySelector('.auth-form .auth-links a[href^="/login"]')`, '409 keeps sign in and omits password recovery');
   for (const [email, expected] of [['invalid@example.invalid', 'Invalid email'], ['blocked@example.invalid', 'Account unavailable'], ['offline@example.invalid', 'Unable to reach'], ['limited@example.invalid', 'Too many requests']]) {
-    await navigate('/login'); await fill({ email, password: 'test password12' }); await submit(); await wait(text(expected));
+    await navigate('/login'); await fill({ email, password: 'test-password12' }); await submit(); await wait(text(expected));
     if (email.startsWith('limited')) await check('document.querySelector(".auth-form button[type=submit]").disabled', '429 disables repeat attempts for cooldown');
   }
-  await navigate('/login?returnTo=https://evil.invalid'); await fill({ email: user.email, password: 'test password12' }); await submit();
+  await navigate('/login?returnTo=https://evil.invalid'); await fill({ email: user.email, password: 'test-password12' }); await submit();
   await wait('location.pathname === "/"');
   report.checks.push('successful sign-in rejects an external return path');
   await navigate('/account');
@@ -337,7 +353,7 @@ try {
   await check(`document.querySelector('.auth-account-email [name=email]')?.value === ${JSON.stringify(user.email)}`, 'unverified account email is editable');
   await navigate('/account/profile');
   await wait('!!document.querySelector(".auth-form")');
-  await check(`document.querySelector('[name=firstName]').value === ${JSON.stringify(user.firstName)} && document.querySelector('[name=lastName]').value === ${JSON.stringify(user.lastName || '')} && document.querySelector('[name=phone]').value === ${JSON.stringify(user.phone || '')}`, 'profile form prefills the signed-in customer');
+  await check(`document.querySelector('[name=firstName]').value === ${JSON.stringify(user.firstName)} && document.querySelector('[name=lastName]').value === ${JSON.stringify(user.lastName || '')} && document.querySelector('[name=phone]').value === ${JSON.stringify(user.phone.slice(2))} && document.querySelector('.phone-prefix').textContent.includes('+1')`, 'profile form prefills the signed-in customer');
   await check(`document.querySelector('[name=email]')?.value === ${JSON.stringify(user.email)}`, 'unverified profile email is editable');
   const profileBefore = requests.filter(request => request.action === 'profile').length;
   await submit(); await wait(text('No changes to save'));
@@ -356,11 +372,12 @@ try {
   await evaluate('document.querySelector(\'a[href="/account/addresses/new"]\').click()');
   await wait('!!document.querySelector(".auth-form")');
   await evaluate(`(() => { const e=document.querySelector('[name=addressType]'); e.value='home'; e.dispatchEvent(new Event('change',{bubbles:true})); })()`);
-  await fill({ recipientName: 'Asha Rao', phone: '+919000000001', addressLine1: 'Flat 101', addressLine2: 'Madhapur', landmark: 'Near Metro', city: 'Hyderabad', state: 'Telangana', postalCode: '500081' });
+  await fill({ recipientName: 'Asha Rao', phone: '9000000001', addressLine1: 'Flat 101', addressLine2: 'Madhapur', landmark: 'Near Metro', city: 'Hyderabad', state: 'Telangana', postalCode: '500081' });
   await submit();
   await wait('location.pathname === "/account/addresses" && document.querySelector("#main-content").textContent.includes("Asha Rao")');
   const created = requests.filter(request => request.action === 'addresses' && request.method === 'POST').at(-1);
   assert.equal(created.body.country, 'IN');
+  assert.equal(created.body.phone, '+919000000001');
   await check(text('Default'), 'the first saved address is the default');
   await evaluate('document.querySelector(\'a[href="/account/addresses/new"]\').click()');
   await wait('!!document.querySelector(".auth-form")');
@@ -466,12 +483,12 @@ try {
   }
   report.checks.push('password recovery confirmation does not disclose account existence');
   await fill({ otp: '012345' }); await submit(); await wait(text('Create New Password'));
-  await fill({ newPassword: 'new password123', confirmPassword: 'new password123' }); await submit(); await wait(text('Password Reset Successful'));
+  await fill({ newPassword: 'new-password123', confirmPassword: 'new-password123' }); await submit(); await wait(text('Password Reset Successful'));
   await check('!location.search', 'recovery leaves URL clean');
   await login(); await navigate('/account/change-password');
-  await fill({ currentPassword: 'wrong password12', newPassword: 'new password123', confirmPassword: 'new password123' }); await submit();
+  await fill({ currentPassword: 'wrong-password12', newPassword: 'new-password123', confirmPassword: 'new-password123' }); await submit();
   await wait('document.querySelector("[name=currentPassword]").getAttribute("aria-invalid") === "true"');
-  await fill({ currentPassword: 'test password12' }); await submit(); await wait('location.pathname === "/login"');
+  await fill({ currentPassword: 'test-password12' }); await submit(); await wait('location.pathname === "/login"');
   await check(text('password has been updated'), 'password change signs out and asks for sign-in');
   await navigate('/verify-email?token=' + 'b'.repeat(64)); await wait('!!document.querySelector(".auth-form")'); await submit(); await wait(text('Invalid or expired'));
   await check(`!!document.querySelector('a[href="/account"]')`, 'invalid verification offers sign-in and resend');
@@ -484,7 +501,7 @@ try {
   const selection = await evaluate('sessionStorage.getItem("label-anaya:buy-now:demo")');
   const bag = await evaluate('localStorage.getItem("label-anaya:cart:v1")');
   const wishlist = await evaluate('localStorage.getItem("label-anaya:wishlist:v1")');
-  await fill({ email: user.email, password: 'test password12' }); await submit(); await wait('location.pathname === "/products/responsive-kurtis" && document.querySelector("input[value=S]:checked") && !document.querySelector("dialog[open]")');
+  await fill({ email: user.email, password: 'test-password12' }); await submit(); await wait('location.pathname === "/products/responsive-kurtis" && document.querySelector("input[value=S]:checked") && !document.querySelector("dialog[open]")');
   await evaluate('document.querySelector("button[value=buy-now]").click()');
   await wait('location.pathname === "/checkout"');
   await wait(text('Responsive Kurtis'));

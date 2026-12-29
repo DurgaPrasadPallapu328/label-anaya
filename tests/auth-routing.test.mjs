@@ -41,7 +41,7 @@ test('a runtime auth backend overrides a catalog-only public backend without cha
       process.env.AUTH_API_BASE_URL = base;
       const expectedOrigin = base.includes('55000') ? 'http://127.0.0.1:55000' : 'http://localhost:5000';
       let outgoing;
-      const response = await handleAuth(request('register', 'POST', { firstName: 'Test', email: customer.email, password: 'test password12' }), 'register', {
+      const response = await handleAuth(request('register', 'POST', { firstName: 'Test', email: customer.email, password: 'test-password12' }), 'register', {
         production: false,
         fetch: async (url, options) => {
           outgoing = { url, method: options.method };
@@ -83,7 +83,7 @@ test('the checkout environment template sends registration to the local auth-cap
   const template = readFileSync(new URL('../.env.example', import.meta.url), 'utf8');
   const base = /^NEXT_PUBLIC_API_BASE_URL=(.*)$/m.exec(template)?.[1].trim();
   const { handleAuth } = withBase(base);
-  const response = await handleAuth(request('register', 'POST', { firstName: 'Test', email: customer.email, password: 'test password12' }), 'register', {
+  const response = await handleAuth(request('register', 'POST', { firstName: 'Test', email: customer.email, password: 'test-password12' }), 'register', {
     production: false,
     fetch: async (url, options) => {
       if (url === 'http://localhost:5000/api/auth/register' && options.method === 'POST') return Response.json({ user: customer, verification: 'sent' }, { status: 201 });
@@ -96,14 +96,14 @@ test('the checkout environment template sends registration to the local auth-cap
 
 test('the default and supported API suffixes map all ten actions to the exact Express URL and verb', async () => {
   const cases = [
-    ['register', 'POST', { firstName: 'Test', email: customer.email, password: 'test password12' }, 201, { user: customer, verification: 'sent' }],
-    ['login', 'POST', { email: customer.email, password: 'test password12' }, 200, { user: customer, token, expiresAt: new Date(Date.now() + 86400000).toISOString() }],
+    ['register', 'POST', { firstName: 'Test', email: customer.email, password: 'test-password12' }, 201, { user: customer, verification: 'sent' }],
+    ['login', 'POST', { email: customer.email, password: 'test-password12' }, 200, { user: customer, token, expiresAt: new Date(Date.now() + 86400000).toISOString() }],
     ['me', 'GET', undefined, 200, { user: customer }],
     ['logout', 'POST', undefined, 204, null],
-    ['change-password', 'PATCH', { currentPassword: 'old password123', newPassword: 'new password123' }, 200, { message: 'Updated' }],
+    ['change-password', 'PATCH', { currentPassword: 'old-password123', newPassword: 'new-password123' }, 200, { message: 'Updated' }],
     ['forgot-password', 'POST', { email: customer.email }, 200, { message: 'generic', expiresIn: 300, resendAfter: 60 }],
     ['verify-reset-otp', 'POST', { email: customer.email, otp: '012345' }, 200, { verified: true, resetToken: 'r'.repeat(43), expiresIn: 600 }],
-    ['reset-password', 'POST', { token: 'r'.repeat(43), newPassword: 'new password123' }, 200, { message: 'Updated' }],
+    ['reset-password', 'POST', { token: 'r'.repeat(43), newPassword: 'new-password123' }, 200, { message: 'Updated' }],
     ['verify-email', 'POST', { token }, 200, { emailVerified: true }],
     ['send-verification-email', 'POST', undefined, 200, { verification: 'sent' }],
   ];
@@ -130,7 +130,7 @@ test('an upstream Express 404 is preserved and is distinct from an undiscovered 
   const { handleAuth } = withBase('https://catalog-only.example.invalid');
   let calls = 0;
   const options = { production: false, fetch: async () => { calls++; return Response.json({ error: 'Route not found' }, { status: 404 }); } };
-  const upstream404 = await handleAuth(request('register', 'POST', { firstName: 'Test', email: customer.email, password: 'test password12' }), 'register', options);
+  const upstream404 = await handleAuth(request('register', 'POST', { firstName: 'Test', email: customer.email, password: 'test-password12' }), 'register', options);
   assert.equal(upstream404.status, 404);
   assert.equal(calls, 1);
   const unknown = await handleAuth(request('unknown', 'POST'), 'unknown', options);
@@ -149,7 +149,7 @@ test('auth fixtures refuse wrong upstream origins and duplicated API paths witho
     delete require.cache[require.resolve('./helpers/auth-fixture.cjs')];
     require('./helpers/auth-fixture.cjs');
     for (const url of ['https://wrong-backend.example.invalid/api/auth/register', 'http://localhost:5000/api/api/auth/register']) {
-      await assert.rejects(globalThis.fetch(url, { method: 'POST', body: JSON.stringify({ firstName: 'Test', email: customer.email, password: 'test password12' }) }));
+      await assert.rejects(globalThis.fetch(url, { method: 'POST', body: JSON.stringify({ firstName: 'Test', email: customer.email, password: 'test-password12' }) }));
     }
     assert.equal(liveFallbackCalls, 0);
   } finally {

@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useClientPathname } from "@/components/ui/use-client-pathname";
 import { navigationCategories } from "@/lib/categories";
 
 export function CategoryNavigation() {
-  const pathname = usePathname();
+  const pathname = useClientPathname();
   return (
     <nav className="desktop-navigation" aria-label="Main navigation">
       <Link href="/" className="nav-link" aria-current={pathname === "/" ? "page" : undefined}>Home</Link>

@@ -6,6 +6,7 @@ import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { authRequest, AuthError } from "@/lib/auth/client";
 import { safeReturnTo, validateAuth } from "@/lib/auth/validation";
 import type { AuthAction, FieldErrors } from "@/lib/auth/types";
+import { validatePhoneField } from "./validate-phone-field";
 import { FormField, type Field } from "./form-field";
 import { useSession } from "./session-provider";
 import { cartActions } from "@/lib/cart/store";
@@ -13,7 +14,7 @@ import { useCooldown } from "./use-cooldown";
 
 type FormAction = Extract<AuthAction, "login" | "register" | "change-password" | "verify-email">;
 const email: Field = { name: "email", label: "Email address", type: "email", autoComplete: "email" };
-const password: Field = { name: "password", label: "Password", type: "password", autoComplete: "current-password", help: "Use 8–128 characters. Spaces in your password are preserved." };
+const password: Field = { name: "password", label: "Password", type: "password", autoComplete: "current-password", help: "Use 8–128 characters without spaces." };
 const newPassword: Field = { ...password, name: "newPassword", label: "New password", autoComplete: "new-password" };
 const confirmation: Field = { ...newPassword, name: "confirmPassword", label: "Confirm password", help: undefined };
 const fields: Record<FormAction, Field[]> = {
@@ -21,7 +22,7 @@ const fields: Record<FormAction, Field[]> = {
   register: [
     { name: "firstName", label: "First name", autoComplete: "given-name", maxLength: 80 },
     { name: "lastName", label: "Last name", autoComplete: "family-name", maxLength: 80, required: false },
-    email, { name: "phone", label: "Phone number", type: "tel", autoComplete: "tel", required: false, maxLength: 16, help: "International format, for example +14155552671." },
+    email, { name: "phone", label: "Phone number", type: "tel", autoComplete: "tel", required: false },
     { ...password, autoComplete: "new-password" }, confirmation,
   ],
   "change-password": [{ ...password, name: "currentPassword", label: "Current password" }, newPassword, confirmation],
@@ -59,6 +60,7 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
   const search = useSearchParams();
   const session = useSession();
   const lock = useRef(false);
+  const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [error, setError] = useState("");
@@ -77,8 +79,10 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
     if (lock.current || cooldown.remaining || success) return;
     const form = event.currentTarget;
     const input = Object.fromEntries(new FormData(form).entries());
+    if (action === "register") input.phone = phone;
     if (token) input.token = token;
     const validated = validateAuth(action, input);
+    if (action === "register") validatePhoneField(phone, validated.errors);
     setErrors(validated.errors); setError("");
     if (Object.keys(validated.errors).length) {
       const firstInvalid = fields[action].find(field => validated.errors[field.name]);
@@ -90,6 +94,7 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
     try {
       const result = await authRequest(action, validated.data);
       form.reset();
+      setPhone("");
       if (action === "login" && result.user) {
         session.setCustomer(result.user);
         try { await cartActions.setAccount(result.user.id); }
@@ -123,7 +128,7 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
     {action === "login" && search.get("passwordChanged") === "1" && <p className="auth-notice" role="status">Your password has been updated. Please sign in again.</p>}
     {action === "login" && search.get("registered") === "1" && <p className="auth-notice" role="status">Your account has been created. Sign in to verify your email.</p>}
     {success ? <div className="auth-notice" role="status">{success}</div> : !invalidLink && <form key={prefill ? "registered-prefill" : action} noValidate onSubmit={submit} className="auth-form" aria-label={labels[action]} aria-busy={busy}>
-      <fieldset disabled={busy} className="auth-fields">{fields[action].map(field => <FormField key={field.name} field={{ ...field, defaultValue: prefill && (field.name === "email" || field.name === "password") ? prefill[field.name] : field.defaultValue }} error={errors[field.name]}>
+      <fieldset disabled={busy} className="auth-fields">{fields[action].map(field => <FormField key={field.name} value={field.type === "tel" ? phone : undefined} onValueChange={field.type === "tel" ? setPhone : undefined} field={{ ...field, defaultValue: prefill && (field.name === "email" || field.name === "password") ? prefill[field.name] : field.defaultValue }} error={errors[field.name]}>
         {action === "login" && field.name === "password" && <div className="auth-recovery"><Link href={`/register${returnTo}`}>Create an account</Link><Link href="/forgot-password">Forgot password?</Link></div>}
       </FormField>)}</fieldset>
       {action === "register" && <nav className="auth-links" aria-label="Account options"><Link href={`/login${returnTo}`}>Sign in</Link></nav>}

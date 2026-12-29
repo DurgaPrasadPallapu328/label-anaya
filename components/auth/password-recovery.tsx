@@ -215,7 +215,7 @@ export function PasswordRecovery() {
             </div>
           </>}
           {step === "password" && <>
-            <FormField field={{ name: "newPassword", type: "password", label: "New Password", autoComplete: "new-password", help: "Use 8 to 128 characters, including at least one non-space character." }} error={fields.newPassword} />
+            <FormField field={{ name: "newPassword", type: "password", label: "New Password", autoComplete: "new-password", help: "Use 8 to 128 characters without spaces." }} error={fields.newPassword} />
             <FormField field={{ name: "confirmPassword", type: "password", label: "Confirm New Password", autoComplete: "new-password" }} error={fields.confirmPassword} />
           </>}
         </fieldset>

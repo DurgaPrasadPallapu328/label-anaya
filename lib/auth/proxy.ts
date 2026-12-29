@@ -106,7 +106,7 @@ export async function handleAuth(request: Request, action: string, options: { fe
         const errors = new Map([
           ["INVALID_EMAIL", "Enter a valid email address."],
           ["INVALID_OTP", "Invalid or expired OTP. Please try again or request a new OTP."],
-          ["INVALID_PASSWORD", "Enter a password of 8 to 128 characters."],
+          ["INVALID_PASSWORD", "Enter a password of 8 to 128 characters without spaces."],
           ["PASSWORD_REUSE_NOT_ALLOWED", "Your new password must be different from your previous password."],
           ["INVALID_RESET_TOKEN", "Your password reset session has expired. Please request a new OTP."],
         ]);

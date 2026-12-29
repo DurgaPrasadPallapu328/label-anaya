@@ -1,14 +1,15 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useClientPathname } from "./use-client-pathname";
 import { Icon } from "./icon";
 import { navigateWithBrandLoader } from "./navigation-brand-loader";
 
 export function MobileBackNavigation() {
-  const pathname = usePathname();
+  const pathname = useClientPathname();
   const router = useRouter();
 
-  if (["/", "/login", "/register", "/forgot-password"].includes(pathname)) return null;
+  if (!pathname || ["/", "/login", "/register", "/forgot-password"].includes(pathname)) return null;
 
   function goBack() {
     if (window.history.length > 1) {

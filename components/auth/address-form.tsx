@@ -9,6 +9,7 @@ import { safeReturnTo } from "@/lib/auth/validation";
 import type { Address, AddressType, FieldErrors } from "@/lib/auth/types";
 import { rememberCheckoutAddress } from "@/lib/checkout/address";
 import { BrandLoader } from "@/components/ui/brand-loader";
+import { validatePhoneField } from "./validate-phone-field";
 import { FormField, type Field } from "./form-field";
 
 function addressReturnPath(value: string | null) {
@@ -19,7 +20,7 @@ function addressReturnPath(value: string | null) {
 
 const fields: Field[] = [
   { name: "recipientName", label: "Recipient name", autoComplete: "name", maxLength: 120 },
-  { name: "phone", label: "Phone", type: "tel", autoComplete: "tel", maxLength: 16, help: "International format, for example +14155552671." },
+  { name: "phone", label: "Phone", type: "tel", autoComplete: "tel" },
   { name: "addressLine1", label: "Address line 1", autoComplete: "address-line1", maxLength: 200 },
   { name: "addressLine2", label: "Address line 2", autoComplete: "address-line2", maxLength: 200, required: false },
   { name: "landmark", label: "Landmark", autoComplete: "off", maxLength: 150, required: false },
@@ -73,6 +74,7 @@ export function AddressForm({ id }: { id?: string }) {
     setError(""); setNotice("");
     if (id && current) {
       const result = changedAddress(current, values);
+      validatePhoneField(values.phone, result.errors);
       setErrors(result.errors);
       if (Object.keys(result.errors).length) {
         form.querySelector<HTMLElement>(`[name="${Object.keys(result.errors)[0]}"]`)?.focus();
@@ -89,8 +91,9 @@ export function AddressForm({ id }: { id?: string }) {
       return;
     }
     const result = validateAddressCreate({ ...values, country: "IN", ...(canDefault && makeDefault ? { isDefault: true } : {}) });
+    validatePhoneField(values.phone, result.errors);
     setErrors(result.errors);
-    if (!result.data) {
+    if (!result.data || result.errors.phone) {
       form.querySelector<HTMLElement>(`[name="${Object.keys(result.errors).find(key => key !== "form") ?? "recipientName"}"]`)?.focus();
       setError("Please check the highlighted fields.");
       return;
@@ -123,7 +126,7 @@ export function AddressForm({ id }: { id?: string }) {
           </select>
           {errors.addressType && <p className="auth-error">{errors.addressType}</p>}
         </div>
-        {fields.map(field => <FormField key={field.name} field={field} error={errors[field.name]} value={values[field.name as keyof typeof values]} onChange={event => setValues(currentValues => ({ ...currentValues, [field.name]: event.target.value }))} />)}
+        {fields.map(field => <FormField key={field.name} field={field} error={errors[field.name]} value={values[field.name as keyof typeof values]} onValueChange={next => setValues(currentValues => ({ ...currentValues, [field.name]: next }))} />)}
         {!id && canDefault && <label className="auth-address-default"><input type="checkbox" checked={makeDefault} onChange={event => setMakeDefault(event.target.checked)} /> Make this my default address</label>}
       </fieldset>
       <button className="auth-button" type="submit" disabled={busy}>{busy ? "Please wait…" : "Save address"}</button>

@@ -15,13 +15,16 @@ const request = (action, body, headers = {}, method = action === 'me' ? 'GET' : 
 const call = (req, action, fetch) => handleAuth(req, action, { fetch, production: true });
 
 test('registration trims public fields, preserves passwords and excludes privileged/confirmation fields', () => {
-  const result = validateAuth('register', { firstName: '  Test  ', lastName: ' ', phone: ' +14155552671 ', email: ' TEST@example.invalid ', password: '  twelve chars  ', confirmPassword: '  twelve chars  ', role: 'admin', status: 'active', userId: 'other', emailVerified: true });
+  const result = validateAuth('register', { firstName: '  Test  ', lastName: ' ', phone: ' +14155552671 ', email: ' TEST@example.invalid ', password: 'TwelveChars!', confirmPassword: 'TwelveChars!', role: 'admin', status: 'active', userId: 'other', emailVerified: true });
   assert.deepEqual(result.errors, {});
-  assert.deepEqual(result.data, { firstName: 'Test', email: 'test@example.invalid', phone: '+14155552671', password: '  twelve chars  ' });
+  assert.deepEqual(result.data, { firstName: 'Test', email: 'test@example.invalid', phone: '+14155552671', password: 'TwelveChars!' });
 });
 test('password length boundaries apply across account flows', () => {
   for (const action of ['login', 'register', 'change-password', 'reset-password']) {
     const key = action.endsWith('-password') ? 'newPassword' : 'password';
+    for (const password of [' password', 'password ', 'pass word', 'pass\tword', 'pass\nword', 'pass\u00a0word']) {
+      assert.match(validateAuth(action, { [key]: password }).errors[key], /without spaces/);
+    }
     for (const length of [7, 8, 128, 129]) {
       const { errors } = validateAuth(action, { [key]: 'a'.repeat(length) });
       if (length === 7 || length === 129) assert.match(errors[key], /8.*128/);
@@ -31,9 +34,9 @@ test('password length boundaries apply across account flows', () => {
 });
 test('validation rejects invalid names, email, phone, passwords and confirmations', () => {
   for (const password of ['short', ' '.repeat(12), 'a'.repeat(129)]) assert.ok(validateAuth('login', { email: 't@example.invalid', password }).errors.password);
-  const invalid = validateAuth('register', { firstName: ' ', lastName: 'a'.repeat(81), email: 'invalid', phone: '555', password: 'valid password12', confirmPassword: 'different' });
+  const invalid = validateAuth('register', { firstName: ' ', lastName: 'a'.repeat(81), email: 'invalid', phone: '555', password: 'valid-password12', confirmPassword: 'different' });
   for (const key of ['firstName', 'lastName', 'email', 'phone', 'confirmPassword']) assert.ok(invalid.errors[key], key);
-  assert.ok(validateAuth('change-password', { currentPassword: 'valid password12', newPassword: 'valid password12', confirmPassword: 'valid password12' }).errors.newPassword);
+  assert.ok(validateAuth('change-password', { currentPassword: 'valid-password12', newPassword: 'valid-password12', confirmPassword: 'valid-password12' }).errors.newPassword);
 });
 test('return paths reject external URLs, encoded controls, backslashes and auth loops', () => {
   for (const path of ['//evil.invalid', 'https://evil.invalid', '/\\evil.invalid', '/%5cevil', '/%0aevil', '/login', '/api/auth/logout', 'checkout', '/foo/..//evil.invalid']) assert.equal(safeReturnTo(path), '/', path);
@@ -63,7 +66,7 @@ test('session reads finish before a newer login can mutate the shared cookie', a
     return Response.json({ user });
   });
   const read = authRequest('me');
-  const login = authRequest('login', { email: user.email, password: 'test password12' });
+  const login = authRequest('login', { email: user.email, password: 'test-password12' });
   await new Promise(resolve => setTimeout(resolve, 10));
   const beforeRelease = [...calls];
   release();
@@ -86,7 +89,7 @@ test('origin validation uses the actual Host when Next normalizes a loopback req
 });
 test('login only returns safe user fields and sets a secure host-only HttpOnly cookie at upstream expiry', async () => {
   const expiresAt = new Date(Date.now() + 86400000).toISOString();
-  const response = await call(request('login', { email: user.email, password: 'test password12' }, { 'x-forwarded-for': 'untrusted' }), 'login', async (url, options) => {
+  const response = await call(request('login', { email: user.email, password: 'test-password12' }, { 'x-forwarded-for': 'untrusted' }), 'login', async (url, options) => {
     assert.match(url, /\/api\/auth\/login$/);
     assert.equal(options.cache, 'no-store');
     assert.equal(options.redirect, 'error');
@@ -125,14 +128,14 @@ test('401 clears stale protected sessions; transient and failed-revocation error
 });
 test('all ten endpoints filter outgoing fields and success responses; reset/change clear sessions', async () => {
   const cases = [
-    ['register', { firstName: 'Test', email: user.email, password: 'test password12', confirmPassword: 'test password12', role: 'admin' }, 201, { user, verification: 'unavailable' }],
+    ['register', { firstName: 'Test', email: user.email, password: 'test-password12', confirmPassword: 'test-password12', role: 'admin' }, 201, { user, verification: 'unavailable' }],
     ['me', undefined, 200, { user }],
     ['send-verification-email', undefined, 200, { verification: 'already_verified' }],
     ['verify-email', { token }, 200, { emailVerified: true }],
     ['forgot-password', { email: user.email }, 200, { message: 'generic', expiresIn: 300, resendAfter: 60 }],
     ['verify-reset-otp', { email: user.email, otp: '012345' }, 200, { verified: true, resetToken: 'r'.repeat(43), expiresIn: 600 }],
-    ['reset-password', { token: 'r'.repeat(43), newPassword: 'test password12', confirmPassword: 'test password12' }, 200, { message: 'reset' }],
-    ['change-password', { currentPassword: 'old password12', newPassword: 'test password12', confirmPassword: 'test password12' }, 200, { message: 'changed' }],
+    ['reset-password', { token: 'r'.repeat(43), newPassword: 'test-password12', confirmPassword: 'test-password12' }, 200, { message: 'reset' }],
+    ['change-password', { currentPassword: 'old-password12', newPassword: 'test-password12', confirmPassword: 'test-password12' }, 200, { message: 'changed' }],
   ];
   for (const [action, body, status, payload] of cases) {
     const response = await call(request(action, body), action, async (_url, options) => {
@@ -150,7 +153,7 @@ test('missing sessions, invalid payloads and malformed upstream successes fail s
   assert.equal((await call(request('me', undefined, { cookie: '' }), 'me', noFetch)).status, 401);
   assert.equal((await call(request('register', { email: 'bad' }), 'register', noFetch)).status, 400);
   assert.equal((await call(request('verify-email', { token: 'bad' }), 'verify-email', noFetch)).status, 400);
-  const response = await call(request('login', { email: user.email, password: 'test password12' }), 'login', async () => Response.json({ user, token: 'bad', expiresAt: 'bad' }));
+  const response = await call(request('login', { email: user.email, password: 'test-password12' }), 'login', async () => Response.json({ user, token: 'bad', expiresAt: 'bad' }));
   assert.equal(response.status, 502);
   assert.equal(response.headers.has('set-cookie'), false);
 });
@@ -166,7 +169,7 @@ test('recovery validates six-digit strings, trims only email and filters request
     assert.ok(validateAuth('reset-password', { newPassword }).errors.newPassword);
   }
   for (const size of [8, 11, 12, 128]) {
-    const newPassword = ' ' + 'x'.repeat(size - 2) + ' ';
+    const newPassword = 'x'.repeat(size);
     const valid = { token: 'Z'.repeat(43), newPassword };
     assert.deepEqual(validateAuth('reset-password', { ...valid, confirmPassword: newPassword }), { data: valid, errors: {} });
     assert.ok(validateAuth('reset-password', { ...valid, confirmPassword: 'other' }).errors.confirmPassword);
@@ -189,7 +192,7 @@ test('rate limits and reset errors do not reveal upstream details or clear a ses
   const action = 'reset-password';
   for (const code of ['INVALID_PASSWORD', 'PASSWORD_REUSE_NOT_ALLOWED', 'INVALID_RESET_TOKEN', 'RATE_LIMIT_EXCEEDED']) {
     const status = code === 'RATE_LIMIT_EXCEEDED' ? 429 : 400;
-    const response = await call(request(action, { token: 'a'.repeat(43), newPassword: 'test password12' }), action,
+    const response = await call(request(action, { token: 'a'.repeat(43), newPassword: 'test-password12' }), action,
       async () => Response.json({ code, error: 'internal error' }, { status, headers: { 'Retry-After': '123' } }));
     const body = await response.json();
     assert.equal(response.status, status);
