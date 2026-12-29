@@ -26,7 +26,10 @@ test('password length boundaries apply across account flows', () => {
       assert.match(validateAuth(action, { [key]: password }).errors[key], /without spaces/);
     }
     assert.equal(validateAuth(action, { [key]: 'Anaya@12' }).errors[key], undefined);
-    for (const value of ['Abcd@12', 'Abcdef@12', '1234567!', 'Abcdefg!', 'Abcdef12', 'Abc 12!d']) {
+    for (const length of [9, 50]) {
+      assert.equal(validateAuth(action, { [key]: 'A@1' + 'b'.repeat(length - 3) }).errors[key], undefined);
+    }
+    for (const value of ['Abcd@12', 'A@1' + 'b'.repeat(48), '1234567!', 'Abcdefg!', 'Abcdef12', 'Abc 12!d']) {
       const error = validateAuth(action, { [key]: value }).errors[key];
       if (action === 'login' && value.length >= 8 && !value.includes(' ')) assert.equal(error, undefined);
       else assert.ok(error, value);

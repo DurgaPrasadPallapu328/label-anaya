@@ -1,12 +1,12 @@
 import type { AuthFields, FieldErrors } from "./types";
 
-export const passwordError = "Use exactly 8 characters with at least one letter, one digit and one special character, without spaces.";
+export const passwordError = "Use 8 to 50 characters with at least one letter, one digit and one special character, without spaces.";
 export function validResetToken(token: unknown): token is string {
   return typeof token === "string" && /^[A-Za-z0-9_-]{43}$/.test(token);
 }
 
 export function validPassword(value: string) {
-  return /^(?=.*\p{L})(?=.*\p{Nd})(?=.*[\p{P}\p{S}])[\p{L}\p{Nd}\p{P}\p{S}]{8}$/u.test(value);
+  return /^(?=.*\p{L})(?=.*\p{Nd})(?=.*[\p{P}\p{S}])[\p{L}\p{Nd}\p{P}\p{S}]{8,50}$/u.test(value);
 }
 
 function existingPassword(value: string) {
