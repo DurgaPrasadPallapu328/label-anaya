@@ -233,7 +233,7 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,23rem)] lg:gap-7">
       <div className="grid min-w-0 grid-cols-1 gap-4">
         <button type="button" disabled={paying} aria-haspopup="dialog" onClick={() => picker.current?.showModal()}
-          className="flex w-full min-w-0 items-center gap-3 rounded-xl border border-olive/25 bg-peach px-4 py-3 text-left">
+          className="flex w-full min-w-0 items-center gap-3 rounded-xl border border-olive/25 bg-peach px-4 py-3 text-left md:hidden">
           <svg className="size-5 shrink-0 text-olive" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
             <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
           </svg>
@@ -284,7 +284,14 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
             ))}
           </ul>
         </section>
-
+        <section aria-labelledby="checkout-address-title" className="hidden rounded-xl border border-olive/15 bg-cream p-5 md:block">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 id="checkout-address-title" className="text-xl text-olive">Delivery address</h2>
+            <button type="button" disabled={paying} aria-haspopup="dialog" aria-label={selected ? "Change delivery address" : "Choose delivery address"} onClick={() => picker.current?.showModal()}
+              className="min-h-11 shrink-0 font-semibold text-olive underline underline-offset-4">{selected ? "Change" : "Choose"}</button>
+          </div>
+          {selected ? <div className="space-y-1"><SavedAddress address={selected} /></div> : <p className="text-muted">Choose or add a delivery address</p>}
+        </section>
       </div>
       <aside aria-label="Order summary" className="min-w-0 rounded-xl bg-peach p-4 sm:p-5">
         <h2 className="text-xl text-olive">Order summary</h2>
