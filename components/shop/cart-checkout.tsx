@@ -243,28 +243,35 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
           </span>
           <span className="shrink-0 font-semibold text-olive underline underline-offset-4">{selected ? "Change" : "Choose"}</span>
         </button>
-        <dialog ref={picker} aria-label="Delivery addresses" className="fixed inset-0 mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl bg-cream text-left text-inherit shadow-xl sm:my-auto sm:rounded-2xl">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl text-olive">Delivery addresses</h2>
-            <button type="button" aria-label="Close addresses" className="ml-auto size-11 text-2xl" onClick={() => picker.current?.close()}>&times;</button>
-            <Link href={addHref} onClick={() => picker.current?.close()} className="inline-flex min-h-11 items-center rounded-md bg-olive px-4 text-white">Add new address</Link>
+        <dialog ref={picker} aria-labelledby="delivery-addresses-title" className="fixed inset-0 mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-cream text-left text-inherit shadow-xl open:flex sm:my-auto sm:rounded-2xl">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-olive/15 px-4 py-3 sm:px-6">
+            <h2 id="delivery-addresses-title" className="text-xl text-olive">Delivery addresses</h2>
+            <button type="button" aria-label="Close addresses" className="-mr-2 size-11 shrink-0 rounded-full text-2xl text-olive hover:bg-peach" onClick={() => picker.current?.close()}>&times;</button>
           </div>
-          {visibleAddresses === null ? error ?
-            <button type="button" className="underline" onClick={() => { setError(""); setAddressRefresh(v => v + 1); }}>Retry loading addresses</button>
-            : <p role="status">Loading delivery addresses...</p> : !visibleAddresses.length ? <p>Add a delivery address to continue.</p> : <fieldset className="min-w-0">
-            <legend className="sr-only">Choose a delivery address</legend>
-            <ul className="grid gap-3">
-              {visibleAddresses.map(address => (
-                <li key={address.id} className="flex min-w-0 items-start justify-between gap-3 rounded-lg border border-olive/20 p-4 has-checked:border-olive has-checked:bg-peach">
-                  <label className="flex min-w-0 flex-1 cursor-pointer gap-3">
-                    <input type="radio" disabled={paying} name="checkout-address" value={address.id} checked={addressId === address.id} onChange={() => { chooseAddress(address.id); picker.current?.close(); }} className="mt-1 size-4 shrink-0 accent-olive" />
-                    <span className="min-w-0 [overflow-wrap:anywhere]"><SavedAddress address={address} /></span>
-                  </label>
-                  <Link href={`/account/addresses/${address.id}?returnTo=${checkoutReturn}`} aria-label={"Edit address for " + address.recipientName} onClick={() => picker.current?.close()} className="inline-flex min-h-11 shrink-0 items-center rounded-md border border-olive/40 px-3 text-sm text-olive">Edit</Link>
-                </li>
-              ))}
-            </ul>
-          </fieldset>}
+          <div className="overflow-y-auto overscroll-contain p-4 sm:p-6">
+            {visibleAddresses === null ? error ?
+              <button type="button" className="underline" onClick={() => { setError(""); setAddressRefresh(v => v + 1); }}>Retry loading addresses</button>
+              : <p role="status">Loading delivery addresses...</p> : !visibleAddresses.length ? <p className="text-muted">Add a delivery address to continue.</p> : <fieldset className="min-w-0">
+              <legend className="sr-only">Choose a delivery address</legend>
+              <ul className="grid gap-3">
+                {visibleAddresses.map(address => (
+                  <li key={address.id} className="flex min-w-0 items-start justify-between gap-3 rounded-lg border border-olive/20 p-4 has-checked:border-olive has-checked:bg-peach">
+                    <label className="flex min-w-0 flex-1 cursor-pointer gap-3">
+                      <input type="radio" disabled={paying} name="checkout-address" value={address.id} checked={addressId === address.id} onChange={() => { chooseAddress(address.id); picker.current?.close(); }} className="mt-1 size-4 shrink-0 accent-olive" />
+                      <span className="min-w-0 [overflow-wrap:anywhere]"><SavedAddress address={address} /></span>
+                    </label>
+                    <Link href={`/account/addresses/${address.id}?returnTo=${checkoutReturn}`} aria-label={"Edit address for " + address.recipientName} onClick={() => picker.current?.close()} className="inline-flex min-h-11 shrink-0 items-center rounded-md border border-olive/40 px-3 text-sm text-olive">Edit</Link>
+                  </li>
+                ))}
+              </ul>
+            </fieldset>}
+          </div>
+          <div className="shrink-0 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">
+            <Link href={addHref} onClick={() => picker.current?.close()} className="flex min-h-12 items-center justify-center gap-2 rounded-lg bg-olive px-4 font-semibold text-white hover:bg-olive/90">
+              <span aria-hidden="true" className="text-xl font-normal">+</span>
+              Add new address
+            </Link>
+          </div>
         </dialog>
         <section className="rounded-xl border border-olive/15 bg-cream p-4 sm:p-5">
           <h2 className="mb-4 text-xl text-olive">Order preview</h2>
