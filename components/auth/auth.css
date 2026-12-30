@@ -160,6 +160,37 @@ input.auth-verify-email { font: inherit; font-weight: 700; }
   .auth-account-actions { gap: var(--auth-section-space); margin-top: var(--auth-section-space); }
 }
 
+@media (width > 64rem) {
+  .auth-split-panel:has(input[name="firstName"]) {
+    --auth-section-space: clamp(.5rem, 5dvh - 1.65rem, 1.25rem);
+    --auth-control-height: clamp(2.75rem, 6dvh, 3rem);
+    --auth-control-padding: clamp(.5rem, 1dvh, .7rem);
+    padding-block: clamp(.75rem, 2dvh, 2rem);
+    /* Keep the floating contact buttons outside the form. */
+    padding-inline: 5.25rem;
+
+    & h1 { font-size: clamp(1.75rem, 4dvh, 2.25rem); }
+    & .auth-form { margin-top: var(--auth-section-space); }
+    & .auth-description, & .auth-help { margin-top: .25rem; }
+    & .auth-field label { margin-bottom: clamp(.125rem, 3dvh - 1.25rem, .4rem); }
+
+    @media (height < 55rem) {
+      & .auth-fields {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      & .auth-field:nth-child(n + 3) { grid-column: 1 / -1; }
+    }
+
+    @media (height < 43rem) {
+      & .auth-form { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+      & .auth-fields { grid-column: 1 / -1; }
+      & .auth-links { align-items: center; padding-right: .75rem; }
+      & .auth-eyebrow { display: none; }
+    }
+  }
+}
+
 .account-menu { position: relative; }
 .account-menu summary { list-style: none; cursor: pointer; }
 .account-menu summary::-webkit-details-marker { display: none; }
