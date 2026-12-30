@@ -1,4 +1,4 @@
-import type { Product } from "@/lib/products";
+import { productIsUnavailable, type Product } from "@/lib/products";
 import { records, request, required } from "./request";
 
 function optional(value: unknown) {
@@ -6,8 +6,10 @@ function optional(value: unknown) {
 }
 
 export function parseProducts(body: unknown): Product[] {
-  return records(body).filter(item => item.isActive === true).map(item => {
+  return records(body).map(item => {
     const name = required(item.name);
+    const availability = item.isActive === true ? optional(item.availability) : "unavailable";
+    const available = !["out_of_stock", "unavailable"].includes(availability ?? "");
     const price = item.sellingPricePaise;
     if (typeof price !== "number" || !Number.isSafeInteger(price) || price < 0) {
       throw new Error("Invalid selling price");
@@ -29,7 +31,7 @@ export function parseProducts(body: unknown): Product[] {
       return {
         variantId: required(variant.id),
         size: required(variant.size),
-        enabled: variant.isActive === true && maxQuantity !== 0 && !["out_of_stock", "unavailable"].includes(String(item.availability)),
+        enabled: available && variant.isActive === true && maxQuantity !== 0,
         maxQuantity,
       };
     });
@@ -41,15 +43,15 @@ export function parseProducts(body: unknown): Product[] {
         typeof item.reviewCount === "number" && Number.isSafeInteger(item.reviewCount) && item.reviewCount > 0
         ? { averageRating: item.averageRating, reviewCount: item.reviewCount } : {}),
       price: price / 100, sizes, images,
-      availability: optional(item.availability),
-      available: !["out_of_stock", "unavailable"].includes(String(item.availability)),
+      availability,
+      available,
       image: images[0]?.src ?? "/images/product-placeholder.svg",
       description: optional(item.description), fabric: optional(item.fabric),
       careInstructions: optional(item.careInstructions), fit: optional(item.fit),
       neckline: optional(item.neckline), sleeve: optional(item.sleeve),
       garmentLength: optional(item.garmentLength),
     };
-  });
+  }).sort((a, b) => Number(productIsUnavailable(a)) - Number(productIsUnavailable(b)));
 }
 
 export function getProducts() {
