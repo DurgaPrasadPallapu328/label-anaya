@@ -42,6 +42,10 @@ export function parseProducts(body: unknown): Product[] {
       ...(typeof item.averageRating === "number" && item.averageRating >= 1 && item.averageRating <= 5 &&
         typeof item.reviewCount === "number" && Number.isSafeInteger(item.reviewCount) && item.reviewCount > 0
         ? { averageRating: item.averageRating, reviewCount: item.reviewCount } : {}),
+      ...(typeof item.originalPricePaise === "number" && Number.isSafeInteger(item.originalPricePaise) &&
+        item.originalPricePaise > price && typeof item.discountPercentage === "number" &&
+        Number.isInteger(item.discountPercentage) && item.discountPercentage > 0 && item.discountPercentage < 100
+        ? { originalPrice: item.originalPricePaise / 100, discountPercentage: item.discountPercentage } : {}),
       price: price / 100, sizes, images,
       availability,
       available,

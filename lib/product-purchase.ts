@@ -14,6 +14,9 @@ export function preparePurchase(product: Product, size: string, quantity: number
     name: product.name,
     slug: product.slug,
     size: options.length ? size : null,
+    ...(product.originalPrice && product.discountPercentage ? {
+      originalPricePaise: Math.round(product.originalPrice * 100), discountPercentage: product.discountPercentage,
+    } : {}),
     unitPriceMinor: Math.round(product.price * 100),
     currency: "INR",
     imageUrl: product.images?.[0]?.src ?? product.image,

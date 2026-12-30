@@ -23,7 +23,7 @@ export function ProductCard({ product, children }: { product: Product; children?
   const details = (
     <div className={children ? "pt-3" : "flex flex-col pt-2 text-left"}>
       <h2 className="line-clamp-2 break-words text-base leading-snug text-foreground group-hover:text-olive sm:text-lg">{product.name}</h2>
-      <ProductPrice price={product.price} averageRating={product.averageRating} reviewCount={product.reviewCount} originalPrice={product.originalPrice} demoDiscount={product.demoDiscount} align="start" />
+      <ProductPrice price={product.price} averageRating={product.averageRating} reviewCount={product.reviewCount} originalPrice={product.originalPrice} discountPercentage={product.discountPercentage} demoDiscount={product.demoDiscount} align="start" />
     </div>
   );
 

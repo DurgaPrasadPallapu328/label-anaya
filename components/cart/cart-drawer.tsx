@@ -1,4 +1,5 @@
 "use client";
+import { DiscountLabel } from "@/components/shop/discount-label";
 import { StockMessage } from "@/components/shop/stock-message";
 import { DeliveryEstimate } from "@/components/shop/delivery-estimate";
 
@@ -150,6 +151,7 @@ export function CartDrawer() {
                 <h3>{href ? <Link href={href} onClick={closeBag}>{name}</Link> : name}</h3>
                 {size && <p className={styles.size}>{unavailable ? `Size ${size} is out of stock` : `Size: ${size}`}</p>}
                 <p className={styles.price}>{formatCartMoney(item.product.unitPriceMinor)}</p>
+                <DiscountLabel original={item.product.originalPricePaise} percentage={item.product.discountPercentage} unit={item.product.unitPriceMinor} />
                 {unavailable ? (href && size && <Link className="cart-drawer-sizes-link" href={href} onClick={closeBag}>Check other sizes</Link>) :
                   item.quantity > limit ? <p className={styles.size}>Only {limit} available. Reduce quantity to continue.</p> :
                   <StockMessage stock={stock} />}

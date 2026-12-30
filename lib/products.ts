@@ -22,6 +22,7 @@ export interface Product {
   availability?: string;
   /** Optional genuine original price in INR; price remains the selling price. */
   originalPrice?: number;
+  discountPercentage?: number;
   demoDiscount?: boolean;
   image: string;
   images?: readonly ProductImage[];

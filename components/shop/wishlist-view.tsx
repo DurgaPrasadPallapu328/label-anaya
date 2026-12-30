@@ -12,6 +12,8 @@ import { WishlistActions } from "./wishlist-actions";
 function fromSaved(item: SavedProduct): Product {
   return {
     id: item.productId, name: item.name, slug: item.slug, categoryName: "", categorySlug: "",
+    ...(item.discountPercentage && item.originalPricePaise && item.originalPricePaise > item.sellingPricePaise
+      ? { originalPrice: item.originalPricePaise / 100, discountPercentage: item.discountPercentage } : {}),
     price: item.sellingPricePaise / 100, availability: item.availability,
     available: ["in_stock", "made_to_order"].includes(item.availability),
     image: getProductImageUrl(item.imageUrl) || "/images/product-placeholder.svg",

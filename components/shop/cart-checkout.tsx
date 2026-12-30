@@ -1,5 +1,6 @@
 "use client";
 
+import { DiscountLabel } from "@/components/shop/discount-label";
 import { VerificationReminder } from "@/components/auth/verification-reminder";
 import { DeliveryEstimate } from "./delivery-estimate";
 import Link from "next/link";
@@ -214,6 +215,7 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
   const review = currentPreview ?? {
     items: cart.items.map(({ id, product, quantity }) => ({
       id, name: product.name, size: product.size, imageUrl: product.imageUrl ?? null, quantity,
+      originalPricePaise: product.originalPricePaise, discountPercentage: product.discountPercentage,
       unitPricePaise: product.unitPriceMinor, lineTotalPaise: product.unitPriceMinor * quantity,
     })),
     subtotalPaise: cart.subtotalPaise,
@@ -284,6 +286,7 @@ function Checkout({ direct, cartItemIds }: CheckoutProps) {
                 <div className="min-w-0 flex-1">
                   <strong className="text-lg">{item.name}</strong>
                   <p className="mt-1 text-muted">{item.size && <>Size: {item.size} &middot; </>}Quantity: {item.quantity}</p>
+                  <DiscountLabel original={item.originalPricePaise} percentage={item.discountPercentage} unit={item.unitPricePaise} quantity={item.quantity} />
                   {item.quantity > 1 && item.unitPricePaise !== null && <p className="text-sm text-muted">{formatCartMoney(item.unitPricePaise)} each</p>}
                   {item.lineTotalPaise !== null && <p className="mt-2 font-semibold text-olive">{formatCartMoney(item.lineTotalPaise)}</p>}
                 </div>
