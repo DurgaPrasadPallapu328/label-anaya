@@ -1,10 +1,13 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getProducts } from "@/api/products";
 import { CartCheckout } from "@/components/shop/cart-checkout";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { validBagSelection, validBuyNow } from "@/lib/checkout/buy-now";
 import { preparePurchase } from "@/lib/product-purchase";
+
+export const metadata: Metadata = { title: "Checkout | Label Anaya" };
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 

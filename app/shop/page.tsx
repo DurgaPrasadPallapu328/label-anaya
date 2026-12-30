@@ -1,5 +1,8 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { CatalogGrid } from "@/components/shop/catalog-grid";
+
+export const metadata: Metadata = { title: "Shop All | Label Anaya" };
 
 export default function ShopPage() {
   return (

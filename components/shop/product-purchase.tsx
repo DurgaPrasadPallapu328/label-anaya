@@ -74,6 +74,11 @@ export function ProductPurchase({ product }: { product: Product }) {
   const [notice, setNotice] = useState("");
   const [adding, setAdding] = useState(false);
   const lock = useRef(false);
+  const [previousSize, setPreviousSize] = useState(size);
+  if (size !== previousSize) {
+    setPreviousSize(size);
+    setError("");
+  }
   const option = product.sizes?.find(option => option.size === size);
   const stock = option?.maxQuantity;
   const soldOut = productIsUnavailable(product);

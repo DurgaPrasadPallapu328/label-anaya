@@ -1,5 +1,7 @@
 // Keep the current page revealed while this route resolves its uncached data.
 export const instant = false;
+import { cache } from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { ProductImageGallery } from "@/components/shop/product-image-gallery";
@@ -15,13 +17,22 @@ import { ProductPrice } from "@/components/shop/product-price";
 
 type Props = { params: Promise<{ slug: string }> };
 
+const getPageProducts = cache(getProducts);
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const result = await getPageProducts();
+  const product = result.success ? result.data.find(product => product.slug === slug) : undefined;
+  return { title: `${product?.name ?? "Product"} | Label Anaya` };
+}
+
 export default async function ProductPage({ params }: Props) {
   return <><main id="main-content" className="product-listing-container py-4 sm:py-6">{await ProductDetails({ params })}</main></>;
 }
 
 async function ProductDetails({ params }: Props) {
   const { slug } = await params;
-  const result = await getProducts();
+  const result = await getPageProducts();
   if (!result.success) {
     return <p role="alert" className="py-6 text-center">{result.message}</p>;
   }
