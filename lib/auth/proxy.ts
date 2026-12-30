@@ -87,6 +87,21 @@ export async function handleAuth(request: Request, action: string, options: { fe
         429: "Too many requests. Please wait before trying again.",
         503: "This service is temporarily unavailable. Please try again later.",
       };
+      if (action === "register" && [400, 422].includes(upstream.status)) {
+        const messagesByField = {
+          firstName: "Enter a valid first name.",
+          lastName: "Enter a valid last name or leave it blank.",
+          email: "Enter a valid email address.",
+          phone: "Enter a valid phone number for the selected country.",
+          password: passwordError,
+        };
+        const fields = Object.fromEntries(Object.entries(messagesByField).filter(([name]) => {
+          const code = "INVALID_" + name.replace(/[A-Z]/g, letter => "_" + letter).toUpperCase();
+          return payload?.fields?.[name] || payload?.errors?.[name] || payload?.field === name ||
+            payload?.code === code || (name === "phone" && payload?.code === "INVALID_PHONE_NUMBER");
+        }));
+        return respond({ error: "Check your registration details and try again.", fields }, upstream.status);
+      }
       const retry = upstream.headers.get("retry-after");
       if (upstream.status === 429) {
         const seconds = retry && /^\d+$/.test(retry) ? Number(retry) : Math.ceil((Date.parse(retry ?? "") - Date.now()) / 1000);

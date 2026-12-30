@@ -1,3 +1,4 @@
+import { isValidPhoneNumber } from "libphonenumber-js";
 import type { AuthFields, FieldErrors } from "./types";
 
 export const passwordError = "Use 8 to 50 characters with at least one letter, one digit and one special character, without spaces.";
@@ -28,7 +29,9 @@ export function validateAuth(action: string, input: Record<string, unknown>) {
     if (lastName.length > 80) errors.lastName = "Use up to 80 characters.";
     if (lastName) data.lastName = lastName;
     const phone = value("phone").trim();
-    if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) errors.phone = "Use an international number, for example +14155552671.";
+    if (phone && (!/^\+[1-9]\d{7,14}$/.test(phone) || !isValidPhoneNumber(phone))) {
+      errors.phone = "Enter a valid phone number for the selected country.";
+    }
     if (phone) data.phone = phone;
   }
   for (const key of action === "change-password" ? ["currentPassword", "newPassword"] : action === "reset-password" ? ["newPassword"] : ["login", "register"].includes(action) ? ["password"] : []) {
@@ -38,6 +41,7 @@ export function validateAuth(action: string, input: Record<string, unknown>) {
     } else if (!validPassword(data[key])) errors[key] = passwordError;
   }
   if (["register", "change-password", "reset-password"].includes(action) && "confirmPassword" in input && value("confirmPassword") !== (data.newPassword ?? data.password)) errors.confirmPassword = "Passwords do not match.";
+  if (action === "register" && "confirmPassword" in input && !value("confirmPassword")) errors.confirmPassword = "Confirm your password.";
   if (action === "change-password" && data.currentPassword === data.newPassword) errors.newPassword = "Choose a different new password.";
   if (action === "verify-reset-otp" || action === "verify-email-otp") {
     data.otp = value("otp");

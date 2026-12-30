@@ -6,7 +6,6 @@ import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { authRequest, AuthError } from "@/lib/auth/client";
 import { passwordError, safeReturnTo, validateAuth } from "@/lib/auth/validation";
 import type { AuthAction, FieldErrors } from "@/lib/auth/types";
-import { validatePhoneField } from "./validate-phone-field";
 import { FormField, type Field } from "./form-field";
 import { useSession } from "./session-provider";
 import { cartActions } from "@/lib/cart/store";
@@ -83,12 +82,11 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
     if (action === "register") input.phone = phone;
     if (token) input.token = token;
     const validated = validateAuth(action, input);
-    if (action === "register") validatePhoneField(phone, validated.errors);
     setErrors(validated.errors); setError("");
     if (Object.keys(validated.errors).length) {
       const firstInvalid = fields[action].find(field => validated.errors[field.name]);
       if (firstInvalid) form.querySelector<HTMLInputElement>(`[name="${firstInvalid.name}"]`)?.focus();
-      if (!errorField) setError("Please check the highlighted fields.");
+      if (!firstInvalid) setError("Please check the highlighted fields.");
       return;
     }
     lock.current = true; setBusy(true);
@@ -118,11 +116,15 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
       }
     } catch (cause) {
       const failure = cause instanceof AuthError ? cause : new AuthError("Unable to complete your request. Please try again.", 0);
-      const fieldErrors = action === "change-password" && failure.status === 403
+      const fieldErrors = action === "register" && failure.status === 409
+        ? { email: failure.message }
+        : action === "change-password" && failure.status === 403
         ? { currentPassword: "The current password is incorrect." }
         : failure.fields;
       setErrors(fieldErrors);
-      if (!errorField || !fields[action].some(field => fieldErrors[field.name])) setError(failure.message);
+      const firstInvalid = fields[action].find(field => fieldErrors[field.name]);
+      if (!firstInvalid) setError(failure.message);
+      else requestAnimationFrame(() => form.querySelector<HTMLInputElement>(`[name="${firstInvalid.name}"]`)?.focus());
       if (failure.status === 429) cooldown.start(failure.retryAfter);
       if (action === "verify-email" && failure.status === 400 && failure.message !== "Choose a different password.") setInvalidLink(true);
     } finally { lock.current = false; setBusy(false); }

@@ -14,6 +14,24 @@ const request = (action, body, headers = {}, method = action === 'me' ? 'GET' : 
 });
 const call = (req, action, fetch) => handleAuth(req, action, { fetch, production: true });
 
+test('registration flags incomplete numbers and empty confirmation inline', () => {
+  const { errors } = validateAuth('register', { phone: '+9190523576', confirmPassword: '' });
+  assert.match(errors.phone, /selected country/);
+  assert.equal(errors.confirmPassword, 'Confirm your password.');
+  for (const phone of ['', '+919876543210', '+6581234567']) {
+    assert.equal(validateAuth('register', { phone }).errors.phone, undefined);
+  }
+});
+
+test('registration returns safe messages for each rejected field', async () => {
+  const body = { firstName: 'Test', email: user.email, password: 'Test@123' };
+  const response = await call(request('register', body), 'register', async () =>
+    Response.json({ fields: { firstName: 'internal', email: 'internal', role: 'internal' } }, { status: 400 }));
+  assert.deepEqual((await response.json()).fields, {
+    firstName: 'Enter a valid first name.', email: 'Enter a valid email address.',
+  });
+});
+
 test('registration trims public fields, preserves passwords and excludes privileged/confirmation fields', () => {
   const result = validateAuth('register', { firstName: '  Test  ', lastName: ' ', phone: ' +14155552671 ', email: ' TEST@example.invalid ', password: 'Test@123', confirmPassword: 'Test@123', role: 'admin', status: 'active', userId: 'other', emailVerified: true });
   assert.deepEqual(result.errors, {});
