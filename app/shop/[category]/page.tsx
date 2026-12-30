@@ -40,7 +40,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
     <>
       <h1 className="sr-only">{category.name}</h1>
       <Suspense fallback={<p role="status" className="py-6 text-center">Loading products...</p>}>
-        <CatalogGrid category={category.slug} />
+        <CatalogGrid category={category} />
       </Suspense>
     </>
   );

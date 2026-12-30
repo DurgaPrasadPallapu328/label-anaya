@@ -1,0 +1,72 @@
+#main-content.shop-layout:has(> .empty-collection) {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+
+.empty-collection {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--site-header-height));
+  background: #fbead7;
+}
+
+.atelier-photo {
+  position: relative;
+  flex: 1 1 45%;
+  min-height: 0;
+  mask-image: linear-gradient(black 78%, transparent);
+}
+
+.atelier-photo img { object-position: 85% 30%; }
+
+@media (min-width: 48rem) {
+  .empty-collection { justify-content: center; }
+  .empty-collection > :last-child { width: 56%; }
+  .atelier-photo {
+    position: absolute;
+    inset: 0;
+    mask-image: linear-gradient(to right, #0006 30%, black 65%);
+  }
+  .atelier-photo img { object-position: 50% 25%; }
+}
+
+@media (width < 48rem), (height < 40rem) {
+  .empty-collection > :last-child {
+    flex: none;
+    padding-block: 3dvh max(4dvh, env(safe-area-inset-bottom));
+  }
+  .empty-collection p:first-child { font-size: clamp(14px, 2.4dvh, 20px); }
+  .empty-collection h2 {
+    margin-block: 2dvh;
+    font-size: min(10vw, 6dvh);
+  }
+  .empty-collection p:last-of-type { font-size: clamp(15px, 2.3dvh, 18px); }
+  .empty-collection a { margin-top: 2.5dvh; }
+}
+
+@media (width < 48rem) and (orientation: portrait) {
+  .empty-collection p:last-of-type,
+  .empty-collection a {
+    max-width: calc(100% - 60px);
+  }
+  .empty-collection a { padding-inline: 3%; }
+}
+
+@media (orientation: landscape) and (height < 40rem) {
+  .atelier-photo {
+    position: absolute;
+    inset: 0 0 0 45%;
+    mask-image: linear-gradient(to right, transparent, black 35%);
+  }
+  .empty-collection { justify-content: center; }
+  .empty-collection > :last-child {
+    width: 62%;
+    padding: 0 2% 0 5%;
+  }
+  .empty-collection p:first-child { padding-left: 78px; }
+  .empty-collection h2 { font-size: min(7vw, 8dvh); }
+  .empty-collection a { min-height: 44px; padding-block: 0; }
+}
+
