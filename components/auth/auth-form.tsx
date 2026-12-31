@@ -17,7 +17,7 @@ const password: Field = { name: "password", label: "Password", type: "password",
 const newPassword: Field = { ...password, name: "newPassword", label: "New password", autoComplete: "new-password" };
 const confirmation: Field = { ...newPassword, name: "confirmPassword", label: "Confirm password", help: undefined };
 const fields: Record<FormAction, Field[]> = {
-  login: [email, { ...password, help: undefined }],
+  login: [{ ...email, autoComplete: "username" }, { ...password, help: undefined }],
   register: [
     { name: "firstName", label: "First name", autoComplete: "given-name", maxLength: 80 },
     { name: "lastName", label: "Last name", autoComplete: "family-name", maxLength: 80, required: false },
@@ -29,7 +29,7 @@ const fields: Record<FormAction, Field[]> = {
 };
 const labels: Record<FormAction, string> = { login: "Sign in", register: "Create account", "change-password": "Change password", "verify-email": "Verify Email" };
 const LOGIN_PREFILL_KEY = "label-anaya:login-prefill";
-let cachedLoginPrefill: { email: string; password: string } | null | undefined;
+let cachedLoginPrefill: { email: string } | null | undefined;
 
 function readLoginPrefill() {
   if (cachedLoginPrefill !== undefined) return cachedLoginPrefill;
@@ -37,15 +37,15 @@ function readLoginPrefill() {
   try {
     const raw = sessionStorage.getItem(LOGIN_PREFILL_KEY);
     sessionStorage.removeItem(LOGIN_PREFILL_KEY);
-    const parsed = raw ? JSON.parse(raw) as { email?: unknown; password?: unknown } : null;
-    if (typeof parsed?.email === "string" && typeof parsed.password === "string") cachedLoginPrefill = { email: parsed.email, password: parsed.password };
+    const parsed = raw ? JSON.parse(raw) as { email?: unknown } : null;
+    if (typeof parsed?.email === "string") cachedLoginPrefill = { email: parsed.email };
   } catch { /* Ignore unreadable prefill and leave the sign-in fields empty. */ }
   return cachedLoginPrefill;
 }
 
-function storeLoginPrefill(email: string, password: string) {
+function storeLoginPrefill(email: string) {
   cachedLoginPrefill = undefined;
-  try { sessionStorage.setItem(LOGIN_PREFILL_KEY, JSON.stringify({ email, password })); }
+  try { sessionStorage.setItem(LOGIN_PREFILL_KEY, JSON.stringify({ email })); }
   catch { /* Sign-in still works if the browser blocks session storage. */ }
 }
 
@@ -101,7 +101,7 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
         cachedLoginPrefill = null;
         router.replace(safeReturnTo(search.get("returnTo")));
       } else if (action === "register") {
-        storeLoginPrefill(validated.data.email || "", validated.data.password || "");
+        storeLoginPrefill(validated.data.email || "");
         const params = new URLSearchParams({ registered: "1" });
         const returnTo = search.get("returnTo");
         if (returnTo) params.set("returnTo", safeReturnTo(returnTo));
@@ -134,7 +134,7 @@ export function AuthForm({ action, token }: { action: FormAction; token?: string
     {action === "login" && search.get("passwordChanged") === "1" && <p className="auth-notice" role="status">Your password has been updated. Please sign in again.</p>}
     {action === "login" && search.get("registered") === "1" && <p className="auth-notice" role="status">Your account has been created. Sign in to verify your email.</p>}
     {success ? <div className="auth-notice" role="status">{success}</div> : !invalidLink && <form key={prefill ? "registered-prefill" : action} noValidate onSubmit={submit} className="auth-form" aria-label={labels[action]} aria-busy={busy}>
-      <fieldset disabled={busy} className="auth-fields">{fields[action].map(field => <FormField key={field.name} value={field.type === "tel" ? phone : undefined} onValueChange={field.type === "tel" ? setPhone : undefined} field={{ ...field, defaultValue: prefill && (field.name === "email" || field.name === "password") ? prefill[field.name] : field.defaultValue }} error={errors[field.name]}>
+      <fieldset disabled={busy} className="auth-fields">{fields[action].map(field => <FormField key={field.name} value={field.type === "tel" ? phone : undefined} onValueChange={field.type === "tel" ? setPhone : undefined} field={{ ...field, defaultValue: prefill && field.name === "email" ? prefill.email : field.defaultValue }} error={errors[field.name]}>
         {field.name === errorField && error && <p role="alert" className="auth-error">{error}</p>}
         {action === "login" && field.name === "password" && <div className="auth-recovery"><Link href={`/register${returnTo}`}>Create an account</Link><Link href="/forgot-password">Forgot password?</Link></div>}
       </FormField>)}</fieldset>
