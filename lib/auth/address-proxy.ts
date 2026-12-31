@@ -1,4 +1,4 @@
-import { getUsersApiBaseUrl } from "../../api/endpoints";
+import { getUsersApiBaseUrl } from "../../backend-api/endpoints";
 import { safeAddress, validateAddressCreate, validateAddressPatch } from "./address";
 import type { Address } from "./types";
 import { sameOrigin, sessionCookieName } from "./proxy";

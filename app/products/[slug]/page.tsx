@@ -8,7 +8,7 @@ import { ProductImageGallery } from "@/components/shop/product-image-gallery";
 import { SizeGuide } from "@/components/shop/size-guide";
 import { ProductPurchase } from "@/components/shop/product-purchase";
 import { productIsUnavailable } from "@/lib/products";
-import { getProducts } from "@/api/products";
+import { getProducts } from "@/backend-api/products";
 import { ProductInformationAccordion } from "@/components/shop/product-information";
 import { RelatedProducts } from "@/components/shop/related-products";
 import { Reviews } from "@/components/shop/reviews";

@@ -82,7 +82,7 @@ test('profile validation rejects long names, invalid phones and empty patches', 
 });
 
 const { handleProfile } = require('../lib/auth/profile-proxy.ts');
-const { getUsersApiBaseUrl, API } = require('../api/endpoints.ts');
+const { getUsersApiBaseUrl, API } = require('../backend-api/endpoints.ts');
 const token = 'a'.repeat(64);
 const user = { id: 'fixture-id', userCode: 'TEST001', firstName: 'Test', lastName: null, email: 'test@example.invalid', phone: null, role: 'customer', status: 'active', emailVerified: false };
 const origin = 'https://store.example.invalid';

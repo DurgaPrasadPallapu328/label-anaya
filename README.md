@@ -232,8 +232,8 @@ caching or configuration. Only read-only GET verification was performed.
 
 | Data | Current source and persistence |
 | --- | --- |
-| Products | Server-side GET /api/products via `api/products.ts`. Prices convert from paise to INR for display. |
-| Categories | Shared backend through `api/categories.ts`; `lib/categories.ts` defines the `Category` interface and static navigation links. No browser persistence or hardcoded fallback array. |
+| Products | Server-side GET /api/products via `backend-api/products.ts`. Prices convert from paise to INR for display. |
+| Categories | Shared backend through `backend-api/categories.ts`; `lib/categories.ts` defines the `Category` interface and static navigation links. No browser persistence or hardcoded fallback array. |
 | Cart | Custom external store and validated, versioned `localStorage`: `label-anaya:cart:development:v1` in development; `label-anaya:cart:v1` otherwise. |
 | Wishlist | Custom external store; catalog product IDs in `localStorage` under `label-anaya:wishlist:v1`. |
 | User authentication | Upstream 24-hour bearer session in a host-only HttpOnly, SameSite=Lax cookie; Secure and `__Host-` prefixed in production. Safe customer data is kept in React memory and restored through `/api/auth/me`. No browser-storage auth marker. |

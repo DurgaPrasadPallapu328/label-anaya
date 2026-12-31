@@ -1,5 +1,5 @@
 import { validBuyNow, validBagSelection } from "./buy-now";
-import { getUsersApiBaseUrl } from "@/api/endpoints";
+import { getUsersApiBaseUrl } from "@/backend-api/endpoints";
 import { orderUuid, paymentFields, previewPattern, gatewayOrder } from "./payment-contract";
 import { sameOrigin, sessionCookieName } from "@/lib/auth/proxy";
 

@@ -1,4 +1,4 @@
-import { getProducts } from "@/api/products";
+import { getProducts } from "@/backend-api/products";
 import { productIsUnavailable } from "@/lib/products";
 import { normalizeSearch, type Suggestion } from "@/lib/search";
 

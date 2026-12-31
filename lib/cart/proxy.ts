@@ -1,4 +1,4 @@
-import { getUsersApiBaseUrl } from "@/api/endpoints";
+import { getUsersApiBaseUrl } from "@/backend-api/endpoints";
 import { sameOrigin, sessionCookieName } from "@/lib/auth/proxy";
 
 export async function handleCart(request: Request, suffix = "", method = request.method, fetcher: typeof fetch = fetch) {

@@ -19,7 +19,7 @@ for (const extension of ['.ts', '.tsx']) {
 }
 // Node's static-render harness has no CSS loader; layout is checked in a browser.
 loadProject.extensions['.css'] = (mod) => { mod.exports = {}; };
-const { parseProducts } = loadProject('../api/products.ts');
+const { parseProducts } = loadProject('../backend-api/products.ts');
 const fixture = {
   id: 'p1', name: 'Test kurti', slug: 'test-kurti', categorySlug: 'kurtis',
   categoryName: 'Kurtis', isActive: true, sellingPricePaise: 159999,
@@ -157,8 +157,8 @@ test('gallery renders empty, legacy single, and multiple images with unique acce
 });
 
 test('catalog errors preserve public messages and reject invalid payloads', async t => {
-  const { getProducts } = loadProject('../api/products.ts');
-  const { getCategories } = loadProject('../api/categories.ts');
+  const { getProducts } = loadProject('../backend-api/products.ts');
+  const { getCategories } = loadProject('../backend-api/categories.ts');
   const mock = t.mock.method(globalThis, 'fetch', async () =>
     Response.json({success: false, message: 'Unavailable'}, {status: 503}));
   assert.deepEqual(await getProducts(), {success: false, message: 'Unavailable'});

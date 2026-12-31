@@ -1,4 +1,4 @@
-import { getUsersApiBaseUrl } from "../../api/endpoints";
+import { getUsersApiBaseUrl } from "../../backend-api/endpoints";
 import { validateProfilePatch } from "./profile";
 import { safeCustomer, sameOrigin, sessionCookieName } from "./proxy";
 

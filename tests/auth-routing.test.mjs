@@ -14,8 +14,8 @@ function withBase(base) {
   try {
     if (base === undefined) delete process.env.NEXT_PUBLIC_API_BASE_URL;
     else process.env.NEXT_PUBLIC_API_BASE_URL = base;
-    for (const file of ['../api/endpoints.ts', '../lib/auth/proxy.ts']) delete require.cache[require.resolve(file)];
-    return { ...require('../lib/auth/proxy.ts'), ...require('../api/endpoints.ts') };
+    for (const file of ['../backend-api/endpoints.ts', '../lib/auth/proxy.ts']) delete require.cache[require.resolve(file)];
+    return { ...require('../lib/auth/proxy.ts'), ...require('../backend-api/endpoints.ts') };
   } finally {
     if (previous === undefined) delete process.env.NEXT_PUBLIC_API_BASE_URL;
     else process.env.NEXT_PUBLIC_API_BASE_URL = previous;
@@ -65,8 +65,8 @@ test('a runtime auth backend also overrides the users API origin without changin
   const previous = process.env.AUTH_API_BASE_URL;
   try {
     process.env.NEXT_PUBLIC_API_BASE_URL = 'https://catalog-only.example.invalid';
-    for (const file of ['../api/endpoints.ts']) delete require.cache[require.resolve(file)];
-    const { getUsersApiBaseUrl, API } = require('../api/endpoints.ts');
+    for (const file of ['../backend-api/endpoints.ts']) delete require.cache[require.resolve(file)];
+    const { getUsersApiBaseUrl, API } = require('../backend-api/endpoints.ts');
     process.env.AUTH_API_BASE_URL = 'http://localhost:5000';
     assert.equal(getUsersApiBaseUrl(), 'http://localhost:5000/api/users');
     assert.equal(API.products, 'https://catalog-only.example.invalid/api/products');

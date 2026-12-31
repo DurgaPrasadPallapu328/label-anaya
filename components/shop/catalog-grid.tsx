@@ -1,4 +1,4 @@
-import { getProducts } from "@/api/products";
+import { getProducts } from "@/backend-api/products";
 import { EmptyCollection } from "./empty-collection";
 import { ProductGrid } from "./product-grid";
 
