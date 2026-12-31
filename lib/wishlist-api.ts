@@ -3,6 +3,7 @@ export const uuid = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
 export type SavedProduct = {
   productId: string; name: string; slug: string; addedAt: string;
   imageUrl: string | null; sellingPricePaise: number; availability: string;
+  originalPricePaise?: number;
   variants: { id: string; size: string; stockQuantity: number | null }[];
 };
 

@@ -43,6 +43,8 @@ export function parseProducts(body: unknown): Product[] {
         typeof item.reviewCount === "number" && Number.isSafeInteger(item.reviewCount) && item.reviewCount > 0
         ? { averageRating: item.averageRating, reviewCount: item.reviewCount } : {}),
       price: price / 100, sizes, images,
+      originalPrice: typeof item.originalPricePaise === "number" && Number.isSafeInteger(item.originalPricePaise)
+        && item.originalPricePaise > price ? item.originalPricePaise / 100 : undefined,
       availability,
       available,
       image: images[0]?.src ?? "/images/product-placeholder.svg",

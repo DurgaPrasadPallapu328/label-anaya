@@ -2,28 +2,51 @@ import Image from "next/image";
 import Link from "next/link";
 import { WishlistHeart } from "./wishlist-controls";
 import { productIsUnavailable, type Product } from "@/lib/products";
-import { ProductPrice } from "./product-price";
 import { StockRibbon } from "./stock-ribbon";
+
+function cardDescription(product: Product) {
+  const opening = product.description?.trim().split(/[.!?;](?:\s|$)/, 1)[0] ?? "";
+  const [subject, detail] = opening.split(/\s+(?:paired with|with|in)\s+/i, 2);
+  const features = [product.fabric, product.fit].filter(Boolean).join(" · ");
+  for (const phrase of [opening, detail, features, subject]) {
+    const text = phrase?.replace(/^(?:an?|the)\s+/i, "").trim();
+    if (text && text.split(/\s+/).length <= 6 && text.length <= 40) {
+      return text[0].toUpperCase() + text.slice(1);
+    }
+  }
+  return product.fabric || product.categoryName;
+}
 
 export function ProductCard({ product, children }: { product: Product; children?: React.ReactNode }) {
   const unavailable = productIsUnavailable(product);
+  const discount = product.originalPrice && product.originalPrice > product.price
+    ? Math.round((product.originalPrice - product.price) * 100 / product.originalPrice)
+    : 0;
+  const description = cardDescription(product);
   const media = (
-    <div className={children ? "relative aspect-[4/5] overflow-hidden rounded-lg bg-peach" : "relative aspect-[2/3] overflow-hidden bg-cream"}>
+    <div className="relative aspect-[5/7] overflow-hidden bg-cream">
       <Image
         src={product.image}
         alt={product.name}
         fill
         draggable={false}
-        sizes="(min-width: 1280px) 280px, (min-width: 1024px) 22vw, (min-width: 768px) 30vw, 44vw"
-        className={children ? "object-cover object-top motion-safe:transition-transform motion-safe:duration-500 group-hover:scale-[1.03]" : "object-contain"}
+        sizes="(min-width: 1280px) 420px, (min-width: 768px) 33vw, 48vw"
+        className="object-cover object-top motion-safe:transition-transform motion-safe:duration-500 group-hover:scale-[1.03]"
       />
       {unavailable && <StockRibbon />}
+      {!unavailable && discount > 0 && (
+        <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 bg-[#690b21] px-3 py-1 font-sans text-base font-bold tracking-wide whitespace-nowrap text-white sm:gap-4 sm:py-1.5 sm:text-xl lg:text-2xl">
+          <span aria-hidden="true" className="h-0.5 max-w-16 flex-1 bg-[#e7be72]" />
+          {discount}% OFF
+          <span aria-hidden="true" className="h-0.5 max-w-16 flex-1 bg-[#e7be72]" />
+        </span>
+      )}
     </div>
   );
   const details = (
-    <div className={children ? "pt-3" : "flex flex-col pt-2 text-left"}>
-      <h2 className="line-clamp-2 break-words text-base leading-snug text-foreground group-hover:text-olive sm:text-lg">{product.name}</h2>
-      <ProductPrice price={product.price} averageRating={product.averageRating} reviewCount={product.reviewCount} originalPrice={product.originalPrice} demoDiscount={product.demoDiscount} align="start" />
+    <div className={children ? "pt-3 text-center" : "flex flex-col pt-2 text-center"}>
+      <h2 title={product.name} className="truncate font-serif text-sm leading-snug text-foreground group-hover:text-olive sm:text-base lg:text-lg">{product.name}</h2>
+      {description && <p className="mx-auto mt-1 w-3/4 truncate font-sans text-[11px] leading-snug text-stone-500 sm:text-xs lg:text-[13px]">{description}</p>}
     </div>
   );
 
@@ -34,7 +57,7 @@ export function ProductCard({ product, children }: { product: Product; children?
         {details}
       </Link>
       {children ?? <WishlistHeart id={product.id} name={product.name}
-        className="absolute right-2 top-2 z-10 sm:right-3 sm:top-3" />}
+        className="absolute right-0 top-0 z-10 bg-transparent! shadow-none! hover:bg-white/80! sm:right-1 sm:top-1 [&:not([aria-pressed=true]):not(:hover)]:text-white [&>svg]:drop-shadow-md sm:[&>svg]:size-6" />}
     </article>
   );
 }

@@ -13,6 +13,8 @@ function fromSaved(item: SavedProduct): Product {
   return {
     id: item.productId, name: item.name, slug: item.slug, categoryName: "", categorySlug: "",
     price: item.sellingPricePaise / 100, availability: item.availability,
+    originalPrice: item.originalPricePaise && Number.isSafeInteger(item.originalPricePaise)
+      && item.originalPricePaise > item.sellingPricePaise ? item.originalPricePaise / 100 : undefined,
     available: ["in_stock", "made_to_order"].includes(item.availability),
     image: getProductImageUrl(item.imageUrl) || "/images/product-placeholder.svg",
     sizes: item.variants.map(v => ({
