@@ -4,6 +4,7 @@ export type SavedProduct = {
   productId: string; name: string; slug: string; addedAt: string;
   originalPricePaise?: number; discountPercentage?: number;
   imageUrl: string | null; sellingPricePaise: number; availability: string;
+  originalPricePaise?: number;
   variants: { id: string; size: string; stockQuantity: number | null }[];
 };
 

@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import { normalizeSearch, type Suggestion } from "@/lib/search";
-import { formatCartMoney } from "@/lib/cart/domain";
 import { WishlistHeart } from "@/components/shop/wishlist-controls";
 import Link from "next/link";
 import { StockRibbon } from "@/components/shop/stock-ribbon";
@@ -206,7 +205,7 @@ export function SearchDialog() {
                     <div key={result.key} className="flex items-center gap-2">
                       <Link ref={(element) => { resultLinks.current[index] = element; }} id={`${instanceId}-result-${index}`} href={result.href} role="option" aria-selected={activeIndex === index} tabIndex={-1} className="min-w-0 flex-1 search-option dropdown-link flex items-center gap-3" onMouseEnter={() => setActiveIndex(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => dialog.current?.close()}>
                       {result.image && <SearchThumbnail src={result.image} name={result.name} unavailable={result.unavailable} />}
-                      <span className="min-w-0 flex-1 break-words">{result.name}{result.price !== null && <span className="mt-1 block text-base font-bold text-olive">{formatCartMoney(Math.round(result.price * 100))}</span>}</span>
+                      <span className="min-w-0 flex-1 break-words">{result.name}</span>
                       <Icon name="arrow" className="size-5 shrink-0" />
                     </Link>
                     {result.productId && !result.unavailable && <WishlistHeart id={result.productId} name={result.name} />}

@@ -15,6 +15,8 @@ function fromSaved(item: SavedProduct): Product {
     ...(item.discountPercentage && item.originalPricePaise && item.originalPricePaise > item.sellingPricePaise
       ? { originalPrice: item.originalPricePaise / 100, discountPercentage: item.discountPercentage } : {}),
     price: item.sellingPricePaise / 100, availability: item.availability,
+    originalPrice: item.originalPricePaise && Number.isSafeInteger(item.originalPricePaise)
+      && item.originalPricePaise > item.sellingPricePaise ? item.originalPricePaise / 100 : undefined,
     available: ["in_stock", "made_to_order"].includes(item.availability),
     image: getProductImageUrl(item.imageUrl) || "/images/product-placeholder.svg",
     sizes: item.variants.map(v => ({

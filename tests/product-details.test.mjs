@@ -168,3 +168,29 @@ test('catalog errors preserve public messages and reject invalid payloads', asyn
   t.mock.method(console, 'error', () => {});
   assert.equal((await getProducts()).success, false);
 });
+
+test('cards show only active offers and descriptions without prices', () => {
+  const { ProductCard } = loadProject('../components/shop/product-card.tsx');
+  function card(originalPricePaise, availability = 'in_stock') {
+    const [product] = parseProducts({data: [{...fixture, images: [], description: 'Soft cotton', originalPricePaise, availability}]});
+    return renderToStaticMarkup(React.createElement(SessionProvider, null,
+      React.createElement(ProductCard, {product})));
+  }
+  const html = card(200000);
+  assert.match(html, /20% OFF/);
+  assert.match(html, /Soft cotton/);
+  assert.doesNotMatch(html, /Selling price|Original price|₹/);
+  for (const original of [undefined, 159999, 100000]) assert.doesNotMatch(card(original), /% OFF/);
+  assert.doesNotMatch(card(200000, 'out_of_stock'), /% OFF/);
+});
+
+test('product cards use a short detail and leave the full description intact', () => {
+  const { ProductCard } = loadProject('../components/shop/product-card.tsx');
+  const description = 'A fitted beige midi dress with full sleeves and a front slit. Styled here with boots.';
+  const [product] = parseProducts({data: [{...fixture, images: [], description}]});
+  const html = renderToStaticMarkup(React.createElement(SessionProvider, null,
+    React.createElement(ProductCard, {product})));
+  assert.match(html, /Full sleeves and a front slit/);
+  assert.doesNotMatch(html, /Styled here/);
+  assert.equal(product.description, description);
+});
