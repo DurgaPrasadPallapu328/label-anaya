@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "@fontsource-variable/josefin-sans/index.css";
 
 :root {
   --store-font: "Josefin Sans Variable", Arial, sans-serif;
