@@ -94,7 +94,11 @@ export function VerificationReminder({ checkout, required, onVerified, link }: P
       }
       const time = Date.now();
       setNow(time);
-      setExpires(time + (result.expiresIn ?? 300) * 1000);
+      if (result.verification !== "otp_sent" || !result.expiresIn) {
+        setError("Unable to confirm the OTP request. Please try again.");
+        return;
+      }
+      setExpires(time + result.expiresIn * 1000);
       setRetry(time + (result.resendAfter ?? 60) * 1000);
       setAttempts(0);
       resetInputs();
@@ -108,11 +112,12 @@ export function VerificationReminder({ checkout, required, onVerified, link }: P
           const time = Date.now();
           setNow(time);
           setRetry(time + cause.retryAfter * 1000);
-          // An OTP may already have been sent from another page.
-          if (cause.code === "OTP_RESEND_COOLDOWN" && !expires) {
-            setExpires(time + (240 + cause.retryAfter) * 1000);
-            resetInputs();
-          }
+        }
+        // A failed resend can invalidate the previous code before delivery.
+        if (action === "send" && cause.code === "EMAIL_SERVICE_UNAVAILABLE") {
+          setExpires(0);
+          setDigits(emptyCode());
+          setRetry(0);
         }
         if (cause.code === "INVALID_OTP") {
           setAttempts(n => n + 1);
@@ -164,7 +169,7 @@ export function VerificationReminder({ checkout, required, onVerified, link }: P
       </form>}
       {(!checkout || !!expires) && <button type="button" className={checkout ? (expires ? "mt-3 min-h-11 w-full underline disabled:no-underline" : primary + " w-full") : (expires ? "auth-text-link auth-verify-resend" : "auth-button")}
         disabled={!!busy || cooldown > 0} onClick={() => void request("send")}>
-        {busy === "send" ? "Sending..." : cooldown ? "Resend OTP in " + clock(cooldown) : expires ? "Resend OTP" : "Send OTP"}
+        {busy === "send" ? "Sending..." : cooldown ? "Try again in " + clock(cooldown) : expires ? "Resend OTP" : "Send OTP"}
       </button>}
       </>}
       {error && <p role="alert" className={checkout ? "mt-2 text-sm text-red-800" : "auth-error"}>{error}</p>}
