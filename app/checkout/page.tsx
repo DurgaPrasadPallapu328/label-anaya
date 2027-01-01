@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getProducts } from "@/api/products";
+import { getProducts } from "@/backend-api/products";
 import { CartCheckout } from "@/components/shop/cart-checkout";
 import { BrandLoader } from "@/components/ui/brand-loader";
 import { validBagSelection, validBuyNow } from "@/lib/checkout/buy-now";

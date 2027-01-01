@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import type { Category } from "@/lib/categories";
-import { getCategories } from "@/api/categories";
+import { getCategories } from "@/backend-api/categories";
 
 export function CategoryCard({ category }: { category: Category }) {
   return (

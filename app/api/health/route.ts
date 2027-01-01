@@ -1,4 +1,4 @@
-import { request } from "@/api/request";
+import { request } from "@/backend-api/request";
 
 export async function GET() {
   const result = await request("health", body => {

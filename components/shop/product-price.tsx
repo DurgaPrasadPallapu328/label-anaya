@@ -5,6 +5,7 @@ interface ProductPriceProps {
   averageRating?: number;
   reviewCount?: number;
   originalPrice?: number;
+  discountPercentage?: number;
   demoDiscount?: boolean;
   variant?: "card" | "details";
   align?: "center" | "start";
@@ -32,11 +33,11 @@ function Rating({ value, count, details }: { value: number; count: number; detai
     : <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs sm:text-sm">{content}</span>;
 }
 
-export function ProductPrice({ price, averageRating, reviewCount, originalPrice, demoDiscount = false, variant = "card", align = "center" }: ProductPriceProps) {
+export function ProductPrice({ price, averageRating, reviewCount, originalPrice, discountPercentage: percentage, demoDiscount = false, variant = "card", align = "center" }: ProductPriceProps) {
   const discounted = originalPrice !== undefined
     && Number.isFinite(originalPrice) && originalPrice > 0 && originalPrice > price;
   const discountPercentage = discounted
-    ? Math.round(((originalPrice - price) / originalPrice) * 100)
+    ? percentage ?? Math.round(((originalPrice - price) / originalPrice) * 100)
     : null;
 
   return (
@@ -48,7 +49,7 @@ export function ProductPrice({ price, averageRating, reviewCount, originalPrice,
       {discounted && (
         <>
           <span className={`whitespace-nowrap text-stone-500 ${variant === "card" ? "text-xs sm:text-sm" : "text-base"}`}>
-            <span className="sr-only">Original price: </span><del>{formatCartMoney(originalPrice * 100)}</del>
+            <span className="sr-only">Original price: </span><del>{formatCartMoney(Math.round(originalPrice * 100))}</del>
           </span>
           <span className={`whitespace-nowrap font-medium text-[#6a2438] ${variant === "card" ? "text-xs sm:text-sm" : "text-sm"}`}>
             {discountPercentage}% OFF

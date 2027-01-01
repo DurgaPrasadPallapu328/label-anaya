@@ -7,6 +7,8 @@ export interface CartProduct {
   name: string;
   slug?: string;
   size?: string | null;
+  originalPricePaise?: number;
+  discountPercentage?: number;
   unitPriceMinor: number;
   currency: "INR";
   imageUrl?: string | null;
@@ -139,6 +141,9 @@ export function parseCartLines(value: unknown): CartLine[] {
       name: product.name,
       ...(typeof product.slug === "string" && product.slug.trim() ? { slug: product.slug } : {}),
       size: (product.size as string | null | undefined) ?? null,
+      ...(typeof product.originalPricePaise === "number" && Number.isSafeInteger(product.originalPricePaise)
+        && typeof product.discountPercentage === "number" && Number.isInteger(product.discountPercentage)
+        ? { originalPricePaise: product.originalPricePaise, discountPercentage: product.discountPercentage } : {}),
       unitPriceMinor: product.unitPriceMinor as number,
       currency: "INR",
       imageUrl: getProductImageUrl(typeof product.imageUrl === "string" ? product.imageUrl : null),

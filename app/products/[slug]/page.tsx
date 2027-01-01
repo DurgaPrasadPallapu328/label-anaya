@@ -8,7 +8,7 @@ import { ProductImageGallery } from "@/components/shop/product-image-gallery";
 import { SizeGuide } from "@/components/shop/size-guide";
 import { ProductPurchase } from "@/components/shop/product-purchase";
 import { productIsUnavailable } from "@/lib/products";
-import { getProducts } from "@/api/products";
+import { getProducts } from "@/backend-api/products";
 import { ProductInformationAccordion } from "@/components/shop/product-information";
 import { RelatedProducts } from "@/components/shop/related-products";
 import { Reviews } from "@/components/shop/reviews";
@@ -43,5 +43,5 @@ async function ProductDetails({ params }: Props) {
   const category = { slug: product.categorySlug, name: product.categoryName };
   const images = product.images?.length ? product.images : [{ id: "main", src: product.image, alt: product.name, label: "Product image" }];
   return <SizeGuide key={product.id} product={product}>
-    <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(20rem,1fr)]"><ProductImageGallery soldOut={productIsUnavailable(product)} images={images} productId={product.id} productName={product.name} /><div className="min-w-0"><h1 className="product-details-title text-olive">{product.name}</h1><ProductPrice price={product.price} originalPrice={product.originalPrice} demoDiscount={product.demoDiscount} variant="details" /><ProductPurchase key={product.id} product={product} /></div></div><ProductInformationAccordion product={product} categoryName={category?.name} /><Reviews productId={product.id} /><RelatedProducts product={product} catalog={products} /></SizeGuide>;
+    <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(20rem,1fr)]"><ProductImageGallery soldOut={productIsUnavailable(product)} images={images} productId={product.id} productName={product.name} /><div className="min-w-0"><h1 className="product-details-title text-olive">{product.name}</h1><ProductPrice price={product.price} originalPrice={product.originalPrice} discountPercentage={product.discountPercentage} demoDiscount={product.demoDiscount} variant="details" /><ProductPurchase key={product.id} product={product} /></div></div><ProductInformationAccordion product={product} categoryName={category?.name} /><Reviews productId={product.id} /><RelatedProducts product={product} catalog={products} /></SizeGuide>;
 }

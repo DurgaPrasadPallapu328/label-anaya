@@ -3,7 +3,7 @@ export const instant = false;
 import { cache, Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getCategories } from "@/api/categories";
+import { getCategories } from "@/backend-api/categories";
 import { CatalogGrid } from "@/components/shop/catalog-grid";
 
 

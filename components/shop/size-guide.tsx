@@ -86,7 +86,7 @@ export function SizeGuide({ product, children }: { product: Product; children: R
             <Image src={product.image || "/images/product-placeholder.svg"} alt="" width={68} height={88} loading="lazy" className="h-22 w-17 rounded-md bg-peach object-contain"/>
             <div><p className="text-xs tracking-[.18em] text-muted">LABEL ANAYA</p>
               <h3 className="mt-1 text-xl text-olive">{product.name}</h3>
-              <ProductPrice price={product.price} originalPrice={product.originalPrice} demoDiscount={product.demoDiscount} align="start"/>
+              <ProductPrice price={product.price} originalPrice={product.originalPrice} discountPercentage={product.discountPercentage} demoDiscount={product.demoDiscount} align="start"/>
             </div>
           </div>
           <div className="mb-5 flex border-b border-olive/20" role="group" aria-label="Size guide views">

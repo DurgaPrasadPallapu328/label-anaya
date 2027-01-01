@@ -61,7 +61,8 @@ async function refreshCatalog() {
       const items = getSnapshot().items.map(line => {
         const product = catalog.find(value => value.id === line.product.productId);
         const variant = product?.sizes?.find(value => value.variantId === line.product.variantId);
-        return { ...line, product: { ...line.product, ...(product ? { name: product.name, slug: product.slug, imageUrl: product.image, unitPriceMinor: Math.round(product.price * 100), size: variant?.size ?? line.product.size, availability: { status: product.available === false || product.sizes?.length && !variant || variant && !variant.enabled ? "unavailable" as const : "available" as const, maxQuantity: variant?.maxQuantity ?? null, stockQuantity: variant?.maxQuantity ?? null } } : { availability: { status: "unavailable" as const, maxQuantity: 0 } }) } };
+        return { ...line, product: { ...line.product, ...(product ? { name: product.name, slug: product.slug, imageUrl: product.image, originalPricePaise: product.originalPrice ? Math.round(product.originalPrice * 100) : undefined,
+          discountPercentage: product.discountPercentage, unitPriceMinor: Math.round(product.price * 100), size: variant?.size ?? line.product.size, availability: { status: product.available === false || product.sizes?.length && !variant || variant && !variant.enabled ? "unavailable" as const : "available" as const, maxQuantity: variant?.maxQuantity ?? null, stockQuantity: variant?.maxQuantity ?? null } } : { availability: { status: "unavailable" as const, maxQuantity: 0 } }) } };
       });
       saveGuest(items.map(line => {
         const limit = getCartQuantityLimit(line.product);

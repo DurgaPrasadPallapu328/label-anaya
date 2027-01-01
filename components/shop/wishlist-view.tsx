@@ -12,6 +12,8 @@ import { WishlistActions } from "./wishlist-actions";
 function fromSaved(item: SavedProduct): Product {
   return {
     id: item.productId, name: item.name, slug: item.slug, categoryName: "", categorySlug: "",
+    ...(item.discountPercentage && item.originalPricePaise && item.originalPricePaise > item.sellingPricePaise
+      ? { originalPrice: item.originalPricePaise / 100, discountPercentage: item.discountPercentage } : {}),
     price: item.sellingPricePaise / 100, availability: item.availability,
     originalPrice: item.originalPricePaise && Number.isSafeInteger(item.originalPricePaise)
       && item.originalPricePaise > item.sellingPricePaise ? item.originalPricePaise / 100 : undefined,

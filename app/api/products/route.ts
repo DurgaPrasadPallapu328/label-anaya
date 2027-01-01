@@ -1,4 +1,4 @@
-import { getProducts } from "@/api/products";
+import { getProducts } from "@/backend-api/products";
 import { connection } from "next/server";
 
 export async function GET() {

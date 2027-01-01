@@ -14,7 +14,7 @@ function entity(value: unknown, key: "preview" | "order") {
 }
 
 export type DeliveryAddress = { id: string; recipientName: string; phone: string; lines: string[] };
-export type OrderItem = { id: string; productId: string; canReview: boolean; hasReviewed: boolean; reviewStatus: string; name: string; sku: string; size: string; quantity: number; imageUrl: string | null; unitPricePaise: number | null; lineTotalPaise: number | null };
+export type OrderItem = { originalPricePaise?: number; discountPercentage?: number; id: string; productId: string; canReview: boolean; hasReviewed: boolean; reviewStatus: string; name: string; sku: string; size: string; quantity: number; imageUrl: string | null; unitPricePaise: number | null; lineTotalPaise: number | null };
 export type StatusEntry = { status: string; at: string };
 export type Cancellation = { reason: string; cancelledAt: string; actorRole: string };
 export type Refund = { status: string; simulated: boolean; amountPaise: number | null; refundedAt: string };
@@ -58,6 +58,8 @@ function parseItems(value: unknown): OrderItem[] {
       productId: text(item.productId ?? product.productId ?? product.id), id: text(item.id ?? item.orderItemId ?? item.productId) || String(index), name: text(item.name ?? item.productName ?? product.name) || "Product", sku: text(item.sku ?? product.sku),
       size: text(item.size ?? product.size), quantity: quantity ?? 0,
       imageUrl: getProductImageUrl(text(item.imageUrl ?? product.imageUrl)),
+      ...(typeof product.originalPricePaise === "number" && typeof product.discountPercentage === "number"
+        ? { originalPricePaise: product.originalPricePaise, discountPercentage: product.discountPercentage } : {}),
       unitPricePaise: amount(item.unitPricePaise ?? item.unitPriceMinor ?? product.unitPriceMinor),
       lineTotalPaise: amount(item.lineTotalPaise ?? item.lineTotalMinor), };
   });

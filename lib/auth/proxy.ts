@@ -1,4 +1,4 @@
-import { getAuthApiBaseUrl } from "../../api/endpoints";
+import { getAuthApiBaseUrl } from "../../backend-api/endpoints";
 import { passwordError, validateAuth, validResetToken } from "./validation";
 import type { Customer } from "./types";
 
