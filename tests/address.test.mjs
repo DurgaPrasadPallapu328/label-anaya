@@ -62,6 +62,14 @@ test('changedAddress reports unchanged when every field matches', () => {
   assert.deepEqual(result.data, {});
 });
 
+test('manual city and state cannot bypass delivery PIN validation', () => {
+  for (const postalCode of ['999999', '473106']) {
+    const input = { recipientName: 'Asha Rao', phone: '+919000000001', addressLine1: 'Flat 101', city: 'Hyderabad', state: 'Telangana', postalCode };
+    assert.equal(validateAddressCreate(input).data, null);
+    assert.ok(validateAddressPatch(input).errors.postalCode);
+  }
+});
+
 test('validateAddressPatch rejects isDefault and empty patches', () => {
   assert.equal(validateAddressPatch({ isDefault: true }).errors.form, 'Provide only the address fields.');
   assert.equal(validateAddressPatch({}).errors.form, 'Provide at least one address field.');

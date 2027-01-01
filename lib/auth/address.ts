@@ -1,9 +1,14 @@
 import type { Address, AddressCreate, AddressPatch, AddressType, FieldErrors } from "./types";
+import { checkDelivery } from "../delivery";
 
 const createKeys = ["addressType", "recipientName", "phone", "addressLine1", "addressLine2", "landmark", "city", "state", "postalCode", "country", "isDefault"] as const;
 const patchKeys = ["addressType", "recipientName", "phone", "addressLine1", "addressLine2", "landmark", "city", "state", "postalCode"] as const;
 const phonePattern = /^\+[1-9]\d{7,14}$/;
 const pinPattern = /^[1-9]\d{5}$/;
+export function deliveryPinError(pin: string) {
+  if (!pinPattern.test(pin)) return "Enter a six-digit PIN code.";
+  if (checkDelivery(pin).status !== "available") return "Delivery is unavailable for this PIN code. Enter a valid delivery PIN code.";
+}
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const types: AddressType[] = ["home", "work", "other"];
 
@@ -50,7 +55,14 @@ export function validateAddressCreate(input: Record<string, unknown>): { data: A
   const city = requiredText(input.city, 100, "Enter a city of up to 100 characters.", "city", errors);
   const state = requiredText(input.state, 100, "Enter a state of up to 100 characters.", "state", errors);
   const postalCode = text(input.postalCode)?.trim() ?? "";
-  if (!pinPattern.test(postalCode)) errors.postalCode = "Enter a six-digit PIN code.";
+  const pinError = deliveryPinError(postalCode);
+  if (pinError) errors.postalCode = pinError;
+  else {
+    const result = checkDelivery(postalCode);
+    if (result.status === "available" && !result.areas.some(area => area.district === city && area.state === state)) {
+      errors.postalCode = "Select a district and state listed for this PIN code.";
+    }
+  }
   if ("country" in input && input.country !== "IN" && text(input.country)?.trim().toUpperCase() !== "IN") errors.country = "Use India as the country.";
   if ("isDefault" in input && typeof input.isDefault !== "boolean") errors.isDefault = "Choose whether this is the default address.";
   if (Object.keys(errors).length) return { data: null, errors };
@@ -77,7 +89,8 @@ export function validateAddressPatch(input: Record<string, unknown>): { data: Ad
   if ("state" in input) data.state = requiredText(input.state, 100, "Enter a state of up to 100 characters.", "state", errors);
   if ("postalCode" in input) {
     const postalCode = text(input.postalCode)?.trim() ?? "";
-    if (!pinPattern.test(postalCode)) errors.postalCode = "Enter a six-digit PIN code.";
+    const pinError = deliveryPinError(postalCode);
+    if (pinError) errors.postalCode = pinError;
     else data.postalCode = postalCode;
   }
   if (!Object.keys(data).length && !Object.keys(errors).length) errors.form = "Provide at least one address field.";
