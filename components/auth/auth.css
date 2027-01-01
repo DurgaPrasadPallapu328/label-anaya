@@ -8,7 +8,7 @@
 .auth-fields { border: 0; padding: 0; margin: 0; }
 .auth-field { min-width: 0; }
 .auth-field label { display: block; margin-bottom: .4rem; font-size: 1rem; line-height: 1.5; }
-.auth-field input { display: block; min-width: 0; width: 100%; min-height: 3rem; border: .0625rem solid #454f2073; border-radius: .3rem; padding: .7rem .8rem; background: #fcf5ed; font-family: Arial, Helvetica, sans-serif; font-size: 1rem; }
+.auth-field input { display: block; min-width: 0; width: 100%; min-height: 3rem; border: .0625rem solid #454f2073; border-radius: .3rem; padding: .7rem .8rem; background: #fcf5ed; font-family: var(--store-font); font-size: 1rem; }
 .auth-field input[aria-invalid=true],
 .auth-field .phone-field:has(> input[aria-invalid=true]) .phone-prefix { border-color: #991b1b; }
 .auth-password { position: relative; }
@@ -44,7 +44,7 @@
 .auth-account-details dd { margin-top: .2rem; font-size: 1.1rem; }
 .auth-account-email { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
 .auth-account-email > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.auth-account-email input { flex: 1 1 12rem; min-width: 0; min-height: 2.75rem; border: .0625rem solid #454f2073; border-radius: .3rem; padding: .55rem .75rem; background: #fcf5ed; font-family: Arial, Helvetica, sans-serif; font-size: 1rem; }
+.auth-account-email input { flex: 1 1 12rem; min-width: 0; min-height: 2.75rem; border: .0625rem solid #454f2073; border-radius: .3rem; padding: .55rem .75rem; background: #fcf5ed; font-family: var(--store-font); font-size: 1rem; }
 .auth-profile-email { display: grid; gap: .5rem; }
 .auth-profile-email-row { display: flex; flex-wrap: nowrap; align-items: flex-end; gap: .5rem .75rem; }
 .auth-profile-email-row .auth-field { flex: 1 1 auto; min-width: 0; }
@@ -52,7 +52,7 @@
 button.auth-text-link { border: 0; padding: 0; background: transparent; font: inherit; }
 .auth-account-actions { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1.5rem; align-items: center; }
 .auth-account-actions-split { flex-wrap: nowrap; justify-content: space-between; }
-.auth-field select { display: block; min-width: 0; width: 100%; min-height: 3rem; border: .0625rem solid #454f2073; border-radius: .3rem; padding: .7rem .8rem; background: #fcf5ed; font-family: Arial, Helvetica, sans-serif; font-size: 1rem; }
+.auth-field select { display: block; min-width: 0; width: 100%; min-height: 3rem; border: .0625rem solid #454f2073; border-radius: .3rem; padding: .7rem .8rem; background: #fcf5ed; font-family: var(--store-font); font-size: 1rem; }
 .auth-address-list { display: grid; gap: 1rem; margin: 1.5rem 0 0; padding: 0; list-style: none; }
 .auth-address-card { border: .0625rem solid #454f2026; border-radius: .5rem; padding: 1rem; background: #fcf5ed; }
 .auth-address-card p { margin-top: .25rem; line-height: 1.5; }
@@ -75,7 +75,7 @@ input.auth-verify-email { font: inherit; font-weight: 700; }
 .auth-verify-otp { margin-top: 1.15rem; }
 .auth-verify-otp-label { margin-bottom: .55rem; color: #454f20; font-weight: 700; }
 .auth-verify-digits { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .4rem; }
-.auth-verify-digits input { width: 100%; min-width: 0; height: 3rem; border: .0625rem solid #454f2073; border-radius: .4rem; background: #fffdf9; color: #241309; text-align: center; font: 1.2rem Arial, Helvetica, sans-serif; font-variant-numeric: tabular-nums; }
+.auth-verify-digits input { width: 100%; min-width: 0; height: 3rem; border: .0625rem solid #454f2073; border-radius: .4rem; background: #fffdf9; color: #241309; text-align: center; font: 1.2rem var(--store-font); font-variant-numeric: tabular-nums; }
 .auth-verify-digits input:focus { outline: 2px solid #454f20; outline-offset: 1px; }
 .auth-verify-timer { margin-block: .75rem 0; color: #6d604f; font-size: .9rem; font-variant-numeric: tabular-nums; }
 .auth-verify-resend { display: block; width: 100%; margin-top: .9rem; text-align: center; }
@@ -202,7 +202,7 @@ input.auth-verify-email { font: inherit; font-weight: 700; }
   #main-content.account-dashboard { width: min(100% - 4rem, 62rem); }
 }
 
-.phone-field { position: relative; display: flex; min-width: 0; font-family: Arial, sans-serif; }
+.phone-field { position: relative; display: flex; min-width: 0; font-family: var(--store-font); }
 .phone-field .phone-prefix { display: flex; align-items: center; gap: .4rem; flex-shrink: 0; border: 1px solid #454f2073; border-radius: .3rem 0 0 .3rem; background: #f6ecdf; color: #454f20; padding: 0 .65rem; cursor: pointer; }
 .phone-field > input { border-radius: 0 .3rem .3rem 0; border-left: 0; }
 .phone-field svg { width: 1.4rem; flex-shrink: 0; border-radius: 2px; }

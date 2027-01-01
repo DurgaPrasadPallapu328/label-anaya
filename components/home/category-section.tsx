@@ -60,7 +60,7 @@ export function ShopByCategory() {
     >
       <div className="category-heading flex items-center justify-center">
         <span aria-hidden="true" />
-        <h2 id="category-heading" className="shrink-0 font-bold">
+        <h2 id="category-heading" className="shrink-0 font-semibold">
           Shop by Category
         </h2>
         <span aria-hidden="true" />

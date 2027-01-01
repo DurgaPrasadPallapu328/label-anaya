@@ -9,7 +9,7 @@
   background: #dc2626;
   color: #fffaf2;
   box-shadow: 0 1px 3px rgb(52 22 15 / 20%);
-  font: 600 clamp(10px, calc(var(--ribbon-size) * .12), 12px)/1.75 system-ui, sans-serif;
+  font: 600 clamp(10px, calc(var(--ribbon-size) * .12), 12px)/1.75 var(--store-font);
   text-align: center;
   white-space: nowrap;
 }

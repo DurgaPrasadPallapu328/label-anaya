@@ -17,6 +17,7 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/josefin-sans": "^6.0.2",
     "country-flag-icons": "^1.6.20",
     "libphonenumber-js": "^1.13.19",
     "next": "16.4.5",

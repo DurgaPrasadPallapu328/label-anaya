@@ -45,8 +45,8 @@ export function ProductCard({ product, children }: { product: Product; children?
   );
   const details = (
     <div className={children ? "pt-3 text-center" : "flex flex-col pt-2 text-center"}>
-      <h2 title={product.name} className="truncate font-serif text-sm leading-snug text-foreground group-hover:text-olive sm:text-base lg:text-lg">{product.name}</h2>
-      {description && <p className="mx-auto mt-1 w-3/4 truncate font-sans text-[11px] leading-snug text-stone-500 sm:text-xs lg:text-[13px]">{description}</p>}
+      <h2 title={product.name} className="truncate font-medium text-[15px] leading-snug text-foreground group-hover:text-olive sm:text-base lg:text-lg">{product.name}</h2>
+      {description && <p className="mx-auto mt-1 w-3/4 truncate text-[13px] font-normal leading-snug text-stone-700 lg:text-sm">{description}</p>}
     </div>
   );
 

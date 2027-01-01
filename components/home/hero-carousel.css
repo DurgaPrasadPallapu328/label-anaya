@@ -95,8 +95,8 @@
   position: absolute; left: 50%; bottom: calc(3% + 3.25rem);
   transform: translateX(-50%); width: max-content; max-width: 90%;
   margin: 0; padding: 0; background: none; color: #302316;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(.9rem, 3.5vw, 1.1rem); font-weight: 400;
+  font-family: var(--store-font);
+  font-size: clamp(.9rem, 3.5vw, 1.1rem); font-weight: 500;
   line-height: 1.4; text-align: center;
 }
 .hero-product-link:focus-visible { outline: .15rem solid #454f20; outline-offset: -.3rem; }
