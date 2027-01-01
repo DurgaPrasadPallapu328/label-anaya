@@ -1,5 +1,6 @@
 "use client";
 
+import { ProductShare } from "./product-share";
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { Icon } from "@/components/ui/icon";
@@ -16,28 +17,8 @@ export function WishlistActions({ product }: { product: Product }) {
   const [size, setSize] = useState("");
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
-  const [link, setLink] = useState("");
   const unavailable = productIsUnavailable(product);
   const sizes = product.sizes ?? [];
-
-  async function share() {
-    const url = new URL("/products/" + product.slug, window.location.origin).href;
-    setLink("");
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: product.name, url });
-        return;
-      } catch (cause) {
-        if (cause instanceof Error && cause.name === "AbortError") return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      notifyWishlist("Product link copied");
-    } catch {
-      setLink(url);
-    }
-  }
 
   async function add() {
     if (adding || unavailable || busy || !ready) return;
@@ -86,15 +67,8 @@ export function WishlistActions({ product }: { product: Product }) {
         {!unavailable && <Icon name="bag" className="hidden size-4 min-[400px]:block" />}
         {unavailable ? "Sold out" : adding ? "Adding..." : "Add to Bag"}
       </button>
-      <button type="button" aria-label={`Share ${product.name}`} title="Share product" onClick={share}
-        className="grid size-11 shrink-0 place-items-center rounded-md border border-olive/25 hover:bg-peach">
-        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-          <circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/>
-          <path d="M8.6 10.5 15.4 6.5M8.6 13.5l6.8 4"/>
-        </svg>
-      </button>
+      <ProductShare name={product.name} slug={product.slug} compact />
     </div>
-    {link && <label className="text-sm">Copy product link<input readOnly value={link} onFocus={event => event.target.select()} className="w-full rounded border p-2" /></label>}
     {!sizes.length && error && <p role="alert" className="text-sm text-red-800">{error}</p>}
     {!!sizes.length && <dialog ref={dialog} aria-label="Choose size" onCancel={event => { if (adding) event.preventDefault(); }}
       className="wishlist-picker">

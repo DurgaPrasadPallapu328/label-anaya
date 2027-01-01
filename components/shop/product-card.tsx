@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { WishlistHeart } from "./wishlist-controls";
+import { ProductShare } from "./product-share";
 import { productIsUnavailable, type Product } from "@/lib/products";
 import { StockRibbon } from "./stock-ribbon";
 
@@ -17,7 +18,7 @@ function cardDescription(product: Product) {
   return product.fabric || product.categoryName;
 }
 
-export function ProductCard({ product, children }: { product: Product; children?: React.ReactNode }) {
+export function ProductCard({ product, children, showShare }: { product: Product; children?: React.ReactNode; showShare?: boolean }) {
   const unavailable = productIsUnavailable(product);
   const discount = product.originalPrice && product.originalPrice > product.price
     ? Math.round((product.originalPrice - product.price) * 100 / product.originalPrice)
@@ -58,6 +59,7 @@ export function ProductCard({ product, children }: { product: Product; children?
       </Link>
       {children ?? <WishlistHeart id={product.id} name={product.name}
         className="absolute right-0 top-0 z-10 bg-transparent! shadow-none! hover:bg-white/80! sm:right-1 sm:top-1 [&:not([aria-pressed=true]):not(:hover)]:text-white [&>svg]:drop-shadow-md sm:[&>svg]:size-6" />}
+      {showShare && <ProductShare name={product.name} slug={product.slug} overlay />}
     </article>
   );
 }

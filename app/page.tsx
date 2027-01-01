@@ -17,7 +17,7 @@ export default function Home() {
         </Suspense>
         <div className="product-listing-container py-6">
           <Suspense fallback={<p role="status" className="py-6 text-center">Loading products...</p>}>
-            <CatalogGrid />
+            <CatalogGrid showShare />
           </Suspense>
         </div>
 

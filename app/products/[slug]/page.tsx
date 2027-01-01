@@ -13,6 +13,7 @@ import { ProductInformationAccordion } from "@/components/shop/product-informati
 import { RelatedProducts } from "@/components/shop/related-products";
 import { Reviews } from "@/components/shop/reviews";
 import { ProductPrice } from "@/components/shop/product-price";
+import { ProductShare } from "@/components/shop/product-share";
 
 
 type Props = { params: Promise<{ slug: string }> };
@@ -23,7 +24,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const result = await getPageProducts();
   const product = result.success ? result.data.find(product => product.slug === slug) : undefined;
-  return { title: `${product?.name ?? "Product"} | Label Anaya` };
+  if (!product) return { title: "Product | Label Anaya" };
+  const title = `${product.name} | Label Anaya`;
+  const description = product.description?.trim() || `Explore ${product.name} at Label Anaya.`;
+  const photo = product.images?.find(image => /front/i.test(image.label))?.src ?? product.image;
+  const images = photo.startsWith("https://") ? [{ url: photo, alt: product.name }] : [];
+  return {
+    title, description,
+    openGraph: { title, description, images, siteName: "Label Anaya" },
+    twitter: { card: "summary_large_image", title, description, images },
+  };
 }
 
 export default async function ProductPage({ params }: Props) {
@@ -43,5 +53,15 @@ async function ProductDetails({ params }: Props) {
   const category = { slug: product.categorySlug, name: product.categoryName };
   const images = product.images?.length ? product.images : [{ id: "main", src: product.image, alt: product.name, label: "Product image" }];
   return <SizeGuide key={product.id} product={product}>
-    <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(20rem,1fr)]"><ProductImageGallery soldOut={productIsUnavailable(product)} images={images} productId={product.id} productName={product.name} /><div className="min-w-0"><h1 className="product-details-title text-olive">{product.name}</h1><ProductPrice price={product.price} originalPrice={product.originalPrice} discountPercentage={product.discountPercentage} demoDiscount={product.demoDiscount} variant="details" /><ProductPurchase key={product.id} product={product} /></div></div><ProductInformationAccordion product={product} categoryName={category?.name} /><Reviews productId={product.id} /><RelatedProducts product={product} catalog={products} /></SizeGuide>;
+    <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(20rem,1fr)]"><ProductImageGallery soldOut={productIsUnavailable(product)} images={images} productId={product.id} productName={product.name} />
+      <div className="min-w-0">
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="product-details-title min-w-0 text-olive">{product.name}</h1>
+          <ProductShare name={product.name} slug={product.slug} />
+        </div>
+        <ProductPrice price={product.price} originalPrice={product.originalPrice} discountPercentage={product.discountPercentage} demoDiscount={product.demoDiscount} variant="details" />
+        <ProductPurchase key={product.id} product={product} />
+      </div>
+    </div>
+    <ProductInformationAccordion product={product} categoryName={category?.name} /><Reviews productId={product.id} /><RelatedProducts product={product} catalog={products} /></SizeGuide>;
 }
