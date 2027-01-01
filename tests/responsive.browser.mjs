@@ -109,7 +109,7 @@ async function heroLayout(label) {
       header:rect(document.querySelector('.site-header')),hero:rect(hero),next:rect(next),
       cssHeaderHeight:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--site-header-height')),
       panels:[...hero.querySelectorAll('.hero-panel')].map(e=>rect(e)),
-      images:[...hero.querySelectorAll('img')].map(e=>({...rect(e),fit:getComputedStyle(e).objectFit,position:getComputedStyle(e).objectPosition})),
+      images:[...hero.querySelectorAll('[data-state=active] img')].filter(e=>e.checkVisibility()).map(e=>({...rect(e.parentElement),fit:getComputedStyle(e).objectFit})),
       activeLoaded:active.complete&&active.naturalWidth>0,
       userScrollable:containers.some(e=>['auto','scroll'].includes(getComputedStyle(e).overflowX)||['auto','scroll'].includes(getComputedStyle(e).overflowY)),
       controls:[...hero.querySelectorAll('.hero-controls button')].map(e=>({...rect(e),visible:e.checkVisibility()})),
@@ -124,13 +124,21 @@ async function heroLayout(label) {
     near(g.hero.height,g.visibleHeight*.75,'mobile hero is 75% of the complete viewport');
     near(g.hero.bottom,g.header.bottom+g.visibleHeight*.75,'mobile header is separate from hero height');
   } else {
-    near(g.hero.bottom,g.visibleHeight,'hero ends at visible viewport bottom');
-    near(g.hero.height,g.visibleHeight-g.header.height,'available hero height');
+    const available = g.visibleHeight - g.header.height;
+    near(g.hero.height,g.width <= g.height ? Math.min(available,g.width*.76) : available,'available hero height');
   }
   near(g.hero.x,0,'hero left edge'); near(g.hero.width,g.clientWidth,'full content width');
   near(g.next.y,g.hero.bottom,'next section follows hero');
   for (const panel of g.panels) { near(panel.height,g.hero.height,'equal slide height'); near(panel.width,g.hero.width,'equal slide width'); }
-  for (const image of g.images) { near(image.height,g.hero.height,'image fills hero height'); near(image.width,g.hero.width,'image fills hero width'); assert.equal(image.fit,'cover',`${label}: proportional image cover`); }
+  const ratios = g.width < 768 ? [1] : [.4,.3,.3];
+  assert.equal(g.images.length, ratios.length);
+  const photoWidth = g.images.reduce((total, image) => total + image.width, 0);
+  near(g.hero.width, photoWidth + (ratios.length - 1) * Math.min(5, Math.max(2, g.width*.0025)), 'photos and dividers fill hero');
+  g.images.forEach((image, i) => {
+    near(image.height,g.hero.height,'image fills hero height');
+    near(image.width,photoWidth*ratios[i],'photo column width');
+    assert.equal(image.fit,'cover');
+  });
   assert.ok(g.activeLoaded,`${label}: active original artwork loaded`);
   assert.ok(!g.userScrollable,`${label}: no user-scrollable hero/track/slide container`);
   assert.ok(g.scrollWidth<=g.clientWidth,`${label}: no horizontal document overflow`);
@@ -339,7 +347,7 @@ try {
   await navigate('/'); await browser.viewport(1366,768);
   await heroLayout('before automatic rotation');
   const active = await evaluate('document.querySelector(".hero-panel[data-state=active]").ariaLabel');
-  await pause(3200);
+  await pause(5200);
   await check(`document.querySelector('.hero-panel[data-state=active]').ariaLabel !== ${JSON.stringify(active)}`, 'Carousel autoplay');
   await pause(650); await heroLayout('after automatic rotation');
   const animationWidths=await evaluate(`new Promise(resolve=>{const frames=[];const started=performance.now();function sample(){frames.push([document.documentElement.scrollWidth,document.documentElement.clientWidth]);if(performance.now()-started<650)requestAnimationFrame(sample);else resolve(frames);}document.querySelector('.hero-next').click();sample();})`);
@@ -351,10 +359,12 @@ try {
   await click('.hero-dots button',2);
   await check('document.querySelectorAll(".hero-dots button")[2].ariaCurrent === "true"', 'Carousel indicator');
   await pause(650); await heroLayout('after manual navigation');
+  const featuredPath = await evaluate('document.querySelector(".hero-panel[data-state=active] .hero-product-link").pathname');
+  assert.match(featuredPath, /^\/products\//);
   await click('.hero-panel[data-state=active] .hero-product-link');
-  await wait('location.pathname === "/shop" && !document.querySelector(".anaya-loading-screen")');
+  await wait(`location.pathname === ${JSON.stringify(featuredPath)} && !document.querySelector(".anaya-loading-screen")`);
   await click('.brand'); await wait('location.pathname === "/" && !document.querySelector(".anaya-loading-screen")');
-  await evaluate('history.back()'); await wait('location.pathname === "/shop"'); await ready();
+  await evaluate('history.back()'); await wait(`location.pathname === ${JSON.stringify(featuredPath)}`); await ready();
   await evaluate('history.forward()'); await wait('location.pathname === "/"'); await ready();
   await browser.send('Page.reload', { ignoreCache: true }); await ready();
   await layout('hard refresh');

@@ -1,74 +1,42 @@
-import { HeroCarousel } from "./hero-carousel";
-import Image, { getImageProps } from "next/image";
+import Image from "next/image";
 import Link from "next/link";
+import { getProducts } from "@/backend-api/products";
+import { productIsUnavailable } from "@/lib/products";
+import { heroPhotos } from "@/lib/hero-photos";
+import { HeroCarousel } from "./hero-carousel";
 
+export async function HeroSection() {
+  const result = await getProducts();
+  const products = result.success ? result.data : [];
+  const slides = products.filter(product => !productIsUnavailable(product))
+    .flatMap(product => {
+      const photos = heroPhotos(product);
+      return photos ? [{ product, ...photos }] : [];
+    }).slice(0, 5);
 
-type HeroSlide = {
-  desktop: string;
-  mobile: string;
-  alt: string;
-  title: string;
-  productName: string;
-  href: `/${string}`;
-  layout?: "reverse" | "portrait";
-};
-
-const heroSlides: HeroSlide[] = [
-  {
-    desktop: "/images/Anaya desktop-hero.png",
-    mobile: "/images/Anaya mobile-hero.png",
-    alt: "Anaya wearing a floral outfit from Collection 01",
-    title: "Collection 01",
-    productName: "Sage A-line Kurta Set",
-    href: "/shop",
-  },
-  // Temporary campaign artwork until new desktop and mobile photos are available.
-  {
-    desktop: "/images/Anaya desktop-hero.png",
-    mobile: "/images/Anaya mobile-hero.png",
-    alt: "Anaya in a blush floral print",
-    title: "Your Style",
-    productName: "Sage A-line Kurta Set",
-    href: "/shop",
-    layout: "reverse",
-  },
-  {
-    desktop: "/images/Anaya mobile-hero.png",
-    mobile: "/images/Anaya mobile-hero.png",
-    alt: "Portrait of Anaya in a pink floral outfit",
-    title: "By Category",
-    productName: "Sage A-line Kurta Set",
-    href: "/shop",
-    layout: "portrait",
-  },
-];
-
-export function HeroSection() {
   return (
     <HeroCarousel>
-      {heroSlides.map((slide, index) => {
-        const portrait = slide.layout === "portrait";
-        const { props: desktop } = getImageProps({
-          src: slide.desktop, alt: slide.alt,
-          width: portrait ? 1199 : 1672, height: portrait ? 1312 : 941,
-          sizes: "100vw",
-        });
-        const Title = index === 0 ? "h1" : "h2";
-        return (
-          <div key={slide.title} className="hero relative isolate h-full overflow-hidden" data-layout={slide.layout}>
-            <picture>
-              <source media="(min-width: 48rem)" srcSet={desktop.srcSet} sizes={desktop.sizes} width={desktop.width} height={desktop.height} />
-              <Image src={slide.mobile} alt={slide.alt} width={1199} height={1312} sizes="100vw"
-                loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"}
-                className="hero-image absolute" />
-            </picture>
-            <Link href={slide.href} className="hero-product-link" aria-label={`Shop ${slide.productName}`}>
-              {/* <Title className="hero-product-name">{slide.productName}</Title> */}
-            </Link>
-          </div>
-        );
-      })}
+      {slides.length ? slides.map(({ product, front, detail, back }, index) => (
+        <Link key={product.id} href={`/products/${product.slug}`} prefetch={false}
+          className="hero-product-link relative grid h-full w-full grid-cols-1 grid-rows-1 md:grid-cols-[3fr_4fr_3fr]" aria-label={`Shop ${product.name}`}>
+          <span className="hero-front relative row-start-1 min-w-0 overflow-hidden md:col-start-2">
+            <Image src={front.src} alt={front.alt} fill className="object-cover" sizes="(min-width: 768px) 40vw, 100vw"
+              loading={index === 0 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} />
+          </span>
+          <span className="hero-detail relative col-start-1 row-start-1 hidden min-w-0 overflow-hidden md:block">
+            <Image src={detail.src} alt={detail.alt} fill className="object-cover" sizes="60vw" />
+          </span>
+          <span className="hero-back relative col-start-3 row-start-1 hidden min-w-0 overflow-hidden md:block">
+            <Image src={back.src} alt={back.alt} fill className="object-cover" sizes="46vw" />
+          </span>
+          <span className="hero-shop">{/\bdress\b/i.test(product.name) ? "Shop the dress" : "Shop the look"}</span>
+        </Link>
+      )) : (
+        <Link href="/shop" className="hero-product-link hero-fallback">
+          <Image src="/images/Anaya desktop-hero.png" alt="Label Anaya collection" fill className="object-cover" sizes="100vw" loading="eager" />
+          <span className="hero-shop">Shop the collection</span>
+        </Link>
+      )}
     </HeroCarousel>
-
   );
 }

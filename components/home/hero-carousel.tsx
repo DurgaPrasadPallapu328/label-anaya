@@ -2,7 +2,32 @@
 
 import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/ui/icon";
-import "./hero-carousel.css";
+
+// Catalog roles sometimes point to the same photo under different URLs.
+// Compare small thumbnails so only repeated poses get editorial crops.
+function cropRepeats(panel: HTMLElement) {
+  const images = panel.querySelectorAll("img");
+  if (images.length !== 3 || !Array.from(images).every(image => image.naturalWidth)) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 12;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return;
+  context.imageSmoothingQuality = "high";
+  try {
+    const samples = Array.from(images, image => {
+      context.drawImage(image, 0, 0, 12, 12);
+      return context.getImageData(0, 0, 12, 12).data;
+    });
+    images.forEach((image, index) => {
+      if (!index) return;
+      const repeated = samples.slice(0, index).some(other => {
+        const difference = samples[index].reduce((sum, value, i) => sum + Math.abs(value - other[i]), 0);
+        return difference / other.length < 5;
+      });
+      image.toggleAttribute("data-repeat", repeated);
+    });
+  } catch { /* Cross-origin photos can still be displayed without sampling. */ }
+}
 
 export function HeroCarousel({ children }: { children: ReactNode }) {
   const slides = Children.toArray(children);
@@ -13,6 +38,11 @@ export function HeroCarousel({ children }: { children: ReactNode }) {
   const [keyboardFocus, setKeyboardFocus] = useState(false);
   const start = useRef<{ x: number; y: number } | null>(null);
   const rotating = count > 1 && !paused && !hidden && !keyboardFocus;
+  const track = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    track.current?.querySelectorAll<HTMLElement>(".hero-panel").forEach(cropRepeats);
+  }, [children]);
 
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -32,12 +62,11 @@ export function HeroCarousel({ children }: { children: ReactNode }) {
     if (!rotating) return;
     const timer = window.setTimeout(() => {
       setFrame({ previous: frame.active, active: (frame.active + 1) % count, backward: false });
-    }, 3000);
+    }, 5000);
     return () => window.clearTimeout(timer);
   }, [rotating, frame, count]);
 
   if (!count) return null;
-  if (count === 1) return slides[0];
 
   function move(step: number) {
     setFrame(({ active }) => ({
@@ -75,17 +104,18 @@ export function HeroCarousel({ children }: { children: ReactNode }) {
         if (Math.abs(dx) > Math.max(40, Math.abs(dy))) move(dx < 0 ? 1 : -1);
       }}
     >
-      <div className="grid" aria-live={rotating ? "off" : "polite"}>
+      <div ref={track} className="grid" aria-live={rotating ? "off" : "polite"}>
         {slides.map((slide, i) => (
           <div key={i} role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${count}`}
             inert={i !== frame.active} aria-hidden={i !== frame.active}
             className="hero-panel"
+            onLoadCapture={event => cropRepeats(event.currentTarget)}
             data-state={i === frame.active ? "active" : i === frame.previous ? "leaving" : "idle"}>
             {slide}
           </div>
         ))}
       </div>
-      <div className="hero-controls">
+      {count > 1 && <div className="hero-controls">
         {/* <button type="button" aria-label={paused ? "Play carousel" : "Pause carousel"} onClick={() => setPaused(!paused)}>
           {<span aria-hidden="true">{paused ? "▶" : "Ⅱ"}</span> }
         </button> */}
@@ -103,7 +133,7 @@ export function HeroCarousel({ children }: { children: ReactNode }) {
             <span><Icon name="chevron" className="size-4 -rotate-90" /></span>
           </button>
         </div>
-      </div>
+      </div>}
     </section>
   );
 }
