@@ -3,6 +3,7 @@ import { StockMessage } from "@/components/shop/stock-message";
 import { DeliveryEstimate } from "@/components/shop/delivery-estimate";
 
 import { bagPath } from "@/lib/checkout/buy-now";
+import { getWhatsAppUrl } from "@/lib/whatsapp";
 import Link from "next/link";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -33,6 +34,73 @@ const styles = {
   "primary": "cart-drawer-primary",
   "empty": "cart-drawer-empty"
 };
+
+function QuantityPicker({ item, disabled }: { item: CartLine; disabled: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  const { name, size, availability } = item.product;
+  const limit = Math.min(getCartQuantityLimit(item.product), availability?.stockQuantity ?? Infinity);
+  const description = size ? name + ", size " + size : name;
+  const [showBulk, setShowBulk] = useState(false);
+  const optionCount = showBulk ? limit : Math.min(5, limit);
+  const bulkId = useId();
+  const stock = availability?.stockQuantity ?? limit;
+  const stockLabel = `${stock} ${stock === 1 ? "piece" : "pieces"}`;
+  const whatsapp = getWhatsAppUrl(process.env.NEXT_PUBLIC_WHATSAPP_NUMBER,
+    `Hi Label Anaya! I'd like to order more than ${stockLabel} of ${description}. Could you confirm availability?`);
+
+  function open() {
+    setShowBulk(item.quantity > 5);
+    dialog.current?.showModal();
+    requestAnimationFrame(() => {
+      dialog.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+    });
+  }
+
+  return <>
+    <button type="button" className={styles.quantity} disabled={disabled || !limit}
+      aria-haspopup="dialog" aria-label={`Quantity for ${description}: ${item.quantity}`} onClick={open}>
+      Qty: {item.quantity} <Icon name="chevron" />
+    </button>
+    <dialog ref={dialog} className="bag-qty-dialog" aria-labelledby={title}
+      onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+      <div className="bag-qty-body">
+        <div className="bag-qty-heading">
+          <h3 id={title}>Select quantity</h3>
+          <button type="button" className="icon-button" aria-label="Close quantity picker"
+            onClick={() => dialog.current?.close()}><Icon name="close" /></button>
+        </div>
+        <p>{description}</p>
+        <div className="bag-qty-options" style={{ gridTemplateColumns: showBulk
+          ? `repeat(${Math.max(1, Math.min(6, limit))}, minmax(0, 44px))`
+          : `repeat(${Math.max(1, optionCount)}, minmax(0, 44px)) 54px` }}>
+          {Array.from({ length: optionCount }, (_, i) => i + 1).map(number =>
+            <button key={number} type="button" disabled={disabled} aria-pressed={item.quantity === number}
+              onClick={() => {
+                dialog.current?.close();
+                if (number !== item.quantity) void cartActions.setQuantity(item.id, number).catch(() => {});
+              }}>{number}</button>
+          )}
+          {!showBulk && limit > 0 && <button type="button" className="bag-qty-more" aria-controls={bulkId}
+            aria-label={limit > 5 ? "More quantities and contact options" : "More ordering options"}
+            onClick={() => {
+              setShowBulk(true);
+              requestAnimationFrame(() => dialog.current?.querySelector<HTMLElement>(
+                ".bag-qty-options button:nth-child(6), .bag-qty-bulk a"
+              )?.focus());
+            }}>More</button>}
+        </div>
+        <div id={bulkId} hidden={!showBulk} className="bag-qty-bulk">
+          Ordering more than {stockLabel}?
+          <div className="mt-2 flex gap-2">
+            {whatsapp && <a href={whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>}
+            <a href="https://www.instagram.com/styledbyanaya._/" target="_blank" rel="noopener noreferrer">Instagram ↗</a>
+          </div>
+        </div>
+      </div>
+    </dialog>
+  </>;
+}
 
 function selectable(item: CartLine) {
   return getCartQuantityLimit(item.product) > 0;
@@ -159,7 +227,7 @@ export function CartDrawer() {
                 {!unavailable && item.adjustedFrom && <p role="status" className="text-sm text-amber-900">
                   Quantity updated from {item.adjustedFrom} to {item.quantity} due to limited stock.
                 </p>}
-                <div className={styles.actions}><div className={styles.quantity} role="group" aria-label={`Quantity for ${item.product.name}, size ${item.product.size ?? "one size"}`}><button type="button" disabled={controlsBusy || item.quantity <= 1 || limit === 0} aria-label={`Decrease quantity for ${item.product.name}`} onClick={() => void cartActions.setQuantity(item.id, Math.min(limit, item.quantity - 1)).catch(() => {})}><Icon name="minus" /></button><output aria-label={`Current quantity for ${item.product.name}`}>{item.quantity}</output><button type="button" disabled={controlsBusy || item.quantity >= limit} aria-label={`Increase quantity for ${item.product.name}`} onClick={() => void cartActions.setQuantity(item.id, item.quantity + 1).catch(() => {})}><Icon name="plus" /></button></div><button type="button" className="icon-button" aria-label={`Remove ${item.product.name}, size ${item.product.size ?? "one size"}`} onClick={(event) => { removeTrigger.current = event.currentTarget; setPendingRemoval(item.id); }}><Icon name="trash" /></button></div>
+                <div className={styles.actions}><QuantityPicker item={item} disabled={controlsBusy} /><button type="button" className="icon-button" aria-label={`Remove ${item.product.name}, size ${item.product.size ?? "one size"}`} onClick={(event) => { removeTrigger.current = event.currentTarget; setPendingRemoval(item.id); }}><Icon name="trash" /></button></div>
               </div>
             </li>;
           })}</ul>}

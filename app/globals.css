@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "@fontsource-variable/josefin-sans/index.css";
 
 :root {
   --store-font: "Josefin Sans Variable", Arial, sans-serif;
@@ -315,7 +314,20 @@ dialog.cart-removal-dialog::backdrop { background: #241b1266; backdrop-filter: b
 .hero-title, .collection-button { white-space: normal; }
 .category-label { white-space: normal; overflow-wrap: anywhere; }
 .product-grid { gap: clamp(.4rem, 1vw, .75rem); column-gap: clamp(.4rem, 1vw, .75rem); row-gap: clamp(1.25rem, 2vw, 2rem); }
-.product-grid > li { min-width: 0; }
+.product-grid > li {
+  min-width: 0;
+  background: #fffdfa;
+  border: 1px solid #e8dfd3;
+}
+.product-grid > li > article > a {
+  height: 100%;
+}
+.product-grid > li > article > a > div:last-child {
+  padding: clamp(10px, 1vw, 16px) clamp(8px, 1vw, 16px);
+}
+.product-grid > li > article > a > div:last-child p {
+  width: 100%;
+}
 .wishlist-empty { padding-block: clamp(2rem, 8vh, 4rem); padding-block: clamp(2rem, 8dvh, 4rem); }
 .product-details-title { font-size: clamp(1.875rem, 1.35rem + 1.8vw, 2.25rem); overflow-wrap: anywhere; }
 /* Out-of-stock sizes stay visible and unselectable, with a diagonal strike across the control. */

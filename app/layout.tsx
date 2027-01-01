@@ -10,6 +10,7 @@ import { SessionProvider } from "@/components/auth/session-provider";
 import { CartSessionBridge } from "@/components/cart/cart-session-bridge";
 import { MobileBackNavigation } from "@/components/ui/mobile-back-navigation";
 import type { Metadata } from "next";
+import "@fontsource-variable/josefin-sans/index.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
