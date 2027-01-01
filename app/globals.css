@@ -409,6 +409,32 @@ html:has(dialog[open]), body:has(dialog[open]) { overflow: hidden; }
   .product-listing-container { width: 94%; padding-inline: 0; }
 }
 
+/* A shop row has up to three cards. Keep the 5:7 images proportional
+   after reserving space for the header, two caption lines and borders. */
+@media (min-width: 48rem) {
+  #main-content.shop-layout:has(> .product-grid > li:nth-child(-n+3):last-child) {
+    --row-inset: 1.5dvh;
+    --caption-inset: clamp(.5rem, 1dvh, 1rem);
+    --image-space: calc(100dvh - var(--site-header-height) - 2 * var(--row-inset)
+      - env(safe-area-inset-bottom) - 3.25rem - 2 * var(--caption-inset) - 2px);
+    padding-block: var(--row-inset) calc(var(--row-inset) + env(safe-area-inset-bottom));
+
+    & > .product-grid {
+      display: flex;
+      justify-content: center;
+      padding-bottom: 0;
+      column-gap: 1%;
+    }
+    & > .product-grid > li {
+      flex: 1 1 0%;
+      max-width: calc(var(--image-space) * 5 / 7 + 2px);
+    }
+    & > .product-grid > li > article > a > div:last-child {
+      padding-block: var(--caption-inset);
+    }
+  }
+}
+
 /* Keep mobile Checkout flush with the visible viewport as browser chrome resizes. */
 @media (max-width: 1024px) {
   html:has(.razorpay-container[style*="display: block"]) { scrollbar-gutter: auto; }
