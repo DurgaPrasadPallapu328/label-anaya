@@ -202,7 +202,7 @@ export function SearchDialog() {
                 results.some((result) => result.group === group) && <div key={group} role="group" aria-labelledby={`${instanceId}-${group}`}>
                   <h3 id={`${instanceId}-${group}`} className="mb-2 text-lg font-bold text-olive">{group}</h3>
                   {results.map((result, index) => result.group === group && (
-                    <div key={result.key} className="flex items-center gap-2">
+                    <div key={result.key} className="relative flex items-center gap-2">
                       <Link ref={(element) => { resultLinks.current[index] = element; }} id={`${instanceId}-result-${index}`} href={result.href} role="option" aria-selected={activeIndex === index} tabIndex={-1} className="min-w-0 flex-1 search-option dropdown-link flex items-center gap-3" onMouseEnter={() => setActiveIndex(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => dialog.current?.close()}>
                       {result.image && <SearchThumbnail src={result.image} name={result.name} unavailable={result.unavailable} />}
                       <span className="min-w-0 flex-1 break-words">{result.name}</span>

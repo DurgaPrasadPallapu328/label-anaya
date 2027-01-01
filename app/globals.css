@@ -336,10 +336,10 @@ dialog.cart-removal-dialog::backdrop { background: #241b1266; backdrop-filter: b
 .size-option-unavailable input:disabled { opacity: 1; accent-color: #9a9188; }
 .wishlist-heart > svg { transition: transform 300ms ease, color 300ms ease; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .wishlist-heart:hover > svg { color: #6a2438; transform: scale(1.12); animation: wishlist-pulse 300ms ease-in-out; }
+  button.wishlist-heart:hover > svg { color: #6a2438; transform: scale(1.12); animation: wishlist-pulse 300ms ease-in-out; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .wishlist-heart:active > svg { transform: scale(.95); }
+  button.wishlist-heart:active > svg { transform: scale(.95); }
 }
 @keyframes wishlist-pulse { 0%, 100% { transform: scale(1.12); } 50% { transform: scale(1.06); } }
 @media (prefers-reduced-motion: reduce) { .wishlist-heart > svg { transition: none; } }

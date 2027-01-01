@@ -97,7 +97,7 @@ export async function fetchWishlist() {
 }
 export const movedToBagNotice = "Moved to your bag";
 
-async function change(id?: string, transferring = false) {
+async function change(id?: string, transferring = false, onAddStart?: () => void) {
   if (!state.ready || state.busy || (id !== undefined && !uuid.test(id))) return;
   const version = generation;
   const before = state.ids;
@@ -105,6 +105,10 @@ async function change(id?: string, transferring = false) {
   const ids = new Set(id ? Array.from(before) : []);
   if (id) { if (adding) ids.add(id); else ids.delete(id); }
   publish({ ids, busy: true, notice: "", error: "" });
+  // Match the optimistic heart fill, independently of network or auth-lock delays.
+  if (adding && onAddStart) {
+    try { onAddStart(); } catch { /* Optional animation must never block saving. */ }
+  }
   try {
     if (state.owner === "guest") {
       save(ids);
@@ -127,12 +131,12 @@ async function change(id?: string, transferring = false) {
     expired(error);
   }
 }
-export const toggleWishlist = (id: string) => change(id);
+export const toggleWishlist = (id: string, onAddStart?: () => void) => change(id, false, onAddStart);
 // Transfers specify the destination state so retries never undo an existing save.
-export async function setWishlistSaved(id: string, saved: boolean, owner: string) {
+export async function setWishlistSaved(id: string, saved: boolean, owner: string, onAddStart?: () => void) {
   if (!owner || state.owner !== owner || !state.ready || state.busy || !uuid.test(id)) return false;
   const version = generation;
-  if (state.ids.has(id) !== saved) await change(id, !saved);
+  if (state.ids.has(id) !== saved) await change(id, !saved, onAddStart);
   return version === generation && !state.busy && state.ids.has(id) === saved;
 }
 export const clearWishlist = () => change();

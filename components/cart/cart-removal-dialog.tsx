@@ -6,6 +6,7 @@ import { cartActions } from "@/lib/cart/store";
 import { formatCartMoney, type CartLine } from "@/lib/cart/domain";
 import { Icon } from "@/components/ui/icon";
 import { CartProductImage } from "./cart-product-image";
+import { prepareWishlistFeedback } from "@/components/shop/wishlist-feedback";
 
 interface CartRemovalDialogProps {
   item: CartLine | null;
@@ -23,13 +24,13 @@ export function CartRemovalDialog({ item, onConfirm, onDismiss }: CartRemovalDia
   const [moving, setMoving] = useState(false);
   const [error, setError] = useState("");
 
-  async function moveToWishlist() {
+  async function moveToWishlist(event: React.MouseEvent<HTMLButtonElement>) {
     if (!item || moving) return;
     setMoving(true);
     setError("");
     try {
       const sameOwner = () => (cartActions.getSnapshot().accountId ?? "guest") === owner;
-      if (!sameOwner() || !await setWishlistSaved(item.product.productId, true, owner)) {
+      if (!sameOwner() || !await setWishlistSaved(item.product.productId, true, owner, prepareWishlistFeedback(event.currentTarget))) {
         setError("Could not save to your wishlist. Your bag was left unchanged.");
         return;
       }

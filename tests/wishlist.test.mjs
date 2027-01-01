@@ -70,6 +70,30 @@ test('existing accounts keep only server favourites and logout starts empty', as
   await connectWishlist('different');
   assert.deepEqual(methods, ['GET', 'GET', 'GET']);
 });
+test('wishlist feedback starts before a slow save, with rollback on failure and no replay on confirmation or removal', async t => {
+  const id = randomUUID();
+  const feedback = t.mock.fn();
+  let saved = false;
+  const pending = Promise.withResolvers();
+  let attempts = 0;
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    if (init.method === 'GET') return Response.json({ productIds: saved ? [id] : [], items: [] });
+    if (++attempts === 1) return pending.promise;
+    saved = init.method === 'POST';
+    return saved ? Response.json({ productId: id, added: true }) : new Response(null, { status: 204 });
+  });
+  await connectWishlist('feedback');
+  const saving = toggleWishlist(id, feedback);
+  assert.equal(feedback.mock.callCount(), 1);
+  assert.ok(read().busy && read().ids.has(id));
+  pending.resolve(new Response(null, { status: 503 }));
+  await saving;
+  assert.ok(!read().ids.has(id) && read().error);
+  await Promise.all([toggleWishlist(id, feedback), toggleWishlist(id, feedback)]);
+  assert.equal(feedback.mock.callCount(), 2);
+  await toggleWishlist(id, feedback);
+  assert.equal(feedback.mock.callCount(), 2);
+});
 test('duplicate saves succeed, network failures roll back and 204 deletes require no JSON', async t => {
   const id = randomUUID();
   let saves = 0;
@@ -84,7 +108,9 @@ test('duplicate saves succeed, network failures roll back and 204 deletes requir
     return new Response(null,{status:204});
   });
   await connectWishlist('c');
-  await Promise.all([toggleWishlist(id),toggleWishlist(id)]);
+  const feedback = t.mock.fn();
+  await Promise.all([toggleWishlist(id,feedback),toggleWishlist(id,feedback)]);
+  assert.equal(feedback.mock.callCount(),1);
   assert.equal(saves,1);
   await toggleWishlist(id);
   assert.ok(read().ids.has(id) && read().error);
