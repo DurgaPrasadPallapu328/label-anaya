@@ -494,14 +494,17 @@ try {
   await check(`!!document.querySelector('a[href="/account"]')`, 'invalid verification offers sign-in and resend');
   assert.ok(!signedIn); await navigate('/verify-email?token=' + 'a'.repeat(64)); await wait('!!document.querySelector(".auth-form")'); await submit(); await wait(text('email has been verified'));
   report.checks.push('verification works while signed out');
-  // Preserve local shopping state through real sign-in UI and existing Buy Now preview.
+  // Buy Now sign-in lands on the homepage. Checkout requires a fresh action.
   await navigate('/products/responsive-kurtis'); await browser.viewport(390, 844);
   await evaluate('document.querySelector("input[value=S]").click()');
   await evaluate('document.querySelector("button[value=buy-now]").click()'); await wait('location.pathname === "/login"');
   const selection = await evaluate('sessionStorage.getItem("label-anaya:buy-now:demo")');
   const bag = await evaluate('localStorage.getItem("label-anaya:cart:v1")');
   const wishlist = await evaluate('localStorage.getItem("label-anaya:wishlist:v1")');
-  await fill({ email: user.email, password: 'Test@123' }); await submit(); await wait('location.pathname === "/products/responsive-kurtis" && document.querySelector("input[value=S]:checked") && !document.querySelector("dialog[open]")');
+  await fill({ email: user.email, password: 'Test@123' }); await submit();
+  await wait('location.pathname === "/" && !location.search && !document.querySelector("dialog[open]")');
+  await navigate('/products/responsive-kurtis');
+  await evaluate('document.querySelector("input[value=S]").click()');
   await evaluate('document.querySelector("button[value=buy-now]").click()');
   await wait('location.pathname === "/checkout"');
   await wait(text('Responsive Kurtis'));

@@ -6,7 +6,7 @@ import { bagPath } from "@/lib/checkout/buy-now";
 import Link from "next/link";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { drawerLoginPath, openCartDrawer, takeGuestSelection } from "@/lib/cart/drawer";
+import { openCartDrawer, takeGuestSelection } from "@/lib/cart/drawer";
 import { cartActions, useCart } from "@/lib/cart/store";
 import { formatCartMoney, getCartQuantityLimit, getCartItemCount, getCartSubtotal, getProductKey, type CartLine } from "@/lib/cart/domain";
 import { Icon } from "@/components/ui/icon";
@@ -48,7 +48,10 @@ function ResumeBag({ restore }: { restore: (keys: string[]) => void }) {
     page.searchParams.delete("resumeBag");
     window.history.replaceState(null, "", page.href);
     openCartDrawer(document.querySelector<HTMLElement>("[data-cart-flight-target]"));
-    if (resumeSelection) restore(takeGuestSelection());
+    if (resumeSelection) {
+      const keys = takeGuestSelection();
+      if (keys.length) restore(keys);
+    }
   }, [search, restore]);
   return null;
 }
@@ -176,7 +179,7 @@ export function CartDrawer() {
           <DeliveryEstimate />
           <button type="button" disabled={pending || !selected.length || needsAdjustment || status === "loading" || (!!user && accountId !== user.id)} onClick={() => {
             panel.current?.close();
-            navigateWithBrandLoader(user ? bagPath(selected.map(item => item.id)) : drawerLoginPath(selectedKeys));
+            navigateWithBrandLoader(user ? bagPath(selected.map(item => item.id)) : "/login");
           }} className={styles.primary} aria-describedby={`${titleId}-checkout`}><Icon name="bag" />Proceed to Checkout</button>
           <p id={`${titleId}-checkout`} className={styles.note}>{savingQuantity ? "Saving quantity..." : needsAdjustment ? "Reduce the quantity or uncheck the affected item to continue." : selected.length ? "Only selected items will be checked out." : "Select an available item to continue."}</p>
         </footer>}

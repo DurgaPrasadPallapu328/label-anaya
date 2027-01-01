@@ -5,8 +5,7 @@ import { useSession } from "@/components/auth/session-provider";
 import { withCustomerAuthLock } from "./auth/client";
 import { messages, uuid, wishlistRequest, WishlistError, type SavedProduct } from "./wishlist-api";
 
-const key = "label-anaya:wishlist:v1";
-const claim = key + ":merge-owner";
+import { canTransfer, discardGuest, WISHLIST_STORAGE_KEY as key } from "./guest-transfer";
 const listeners = new Set<() => void>();
 const initial = { owner: "", ids: new Set<string>(), items: [] as SavedProduct[], busy: false, ready: false, error: "", notice: "" };
 let state = initial;
@@ -42,8 +41,14 @@ function expired(error: unknown) {
 }
 export function connectWishlist(owner: string) {
   if (state.owner === owner) return;
+  const signingOut = owner === "guest" && state.owner && state.owner !== "guest";
   generation++;
+  if (signingOut || (owner && owner !== "guest" && !canTransfer(key, owner))) discardGuest(key);
   publish({ ...initial, owner });
+  if (signingOut) {
+    publish({ ready: true });
+    return;
+  }
   if (owner) return fetchWishlist();
 }
 export function wishlistSnapshot() { return state; }
@@ -63,9 +68,8 @@ export async function fetchWishlist() {
       let warning = "";
       let skipped = 0;
       try {
-        const pending = guest();
-        if (pending.length && (!localStorage.getItem(claim) || localStorage.getItem(claim) === owner)) {
-          localStorage.setItem(claim, owner);
+        if (canTransfer(key, owner)) {
+          const pending = guest();
           while (pending.length) {
             const productIds = pending.splice(0, 500);
             const result = await wishlistRequest("POST", "/merge", { productIds });
@@ -75,7 +79,7 @@ export async function fetchWishlist() {
             productIds.forEach(id => remaining.delete(id));
             save(remaining);
           }
-          localStorage.removeItem(claim);
+          discardGuest(key);
         }
       } catch (error) {
         if (version !== generation) return;
@@ -104,7 +108,7 @@ async function change(id?: string, transferring = false) {
   try {
     if (state.owner === "guest") {
       save(ids);
-      if (!ids.size) localStorage.removeItem(claim);
+      if (!ids.size) discardGuest(key);
     } else {
       await withCustomerAuthLock(async () => {
         if (version !== generation) return;

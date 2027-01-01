@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const require = createRequire(import.meta.url);
 require('./helpers/load-typescript.cjs');
+const { rememberRegistration } = require('../lib/guest-transfer.ts');
 const { connectWishlist, toggleWishlist, clearWishlist, fetchWishlist, wishlistSnapshot: read } = require('../lib/wishlist.ts');
 const key = 'label-anaya:wishlist:v1';
 const data = new Map();
@@ -23,10 +24,11 @@ test('guest persistence, removal and clear use unique product IDs', async () => 
   await clearWishlist();
   assert.equal(data.has(key), false);
 });
-test('merge checkpoints 500 IDs, protects failed batch from account switches and retries without replacing account saves', async t => {
+test('registration imports favourites in batches and retries only unfinished IDs', async t => {
   const ids = Array.from({length:501}, () => randomUUID());
   const existing = randomUUID();
   data.set(key, JSON.stringify([...ids, ids[0]]));
+  rememberRegistration('a');
   const batches = [];
   t.mock.method(globalThis,'fetch', async (url, init) => {
     if (url.endsWith('/merge')) {
@@ -40,12 +42,33 @@ test('merge checkpoints 500 IDs, protects failed batch from account switches and
   await connectWishlist('a');
   assert.deepEqual(JSON.parse(data.get(key)), [ids[500]]);
   assert.ok(read().error);
-  await connectWishlist('b');
-  assert.equal(read().ids.size,0);
-  await connectWishlist('a');
+  await fetchWishlist();
   assert.equal(read().ids.size,502);
   assert.deepEqual(batches,[500,1,1]);
   assert.equal(data.has(key),false);
+});
+test('existing accounts keep only server favourites and logout starts empty', async t => {
+  const existing = randomUUID();
+  const methods = [];
+  t.mock.method(globalThis, 'fetch', async (_, init) => {
+    methods.push(init.method);
+    return Response.json({ productIds: read().owner === 'returning' ? [existing] : [], items: [] });
+  });
+  await connectWishlist('guest');
+  await toggleWishlist(randomUUID());
+  await connectWishlist('returning');
+  assert.deepEqual([...read().ids], [existing]);
+  assert.equal(data.has(key), false);
+  data.set(key, JSON.stringify([randomUUID()]));
+  await connectWishlist('guest');
+  assert.equal(read().ids.size, 0);
+  assert.equal(data.has(key), false);
+  await toggleWishlist(randomUUID());
+  rememberRegistration('different');
+  await connectWishlist('empty');
+  assert.equal(read().ids.size, 0);
+  await connectWishlist('different');
+  assert.deepEqual(methods, ['GET', 'GET', 'GET']);
 });
 test('duplicate saves succeed, network failures roll back and 204 deletes require no JSON', async t => {
   const id = randomUUID();
