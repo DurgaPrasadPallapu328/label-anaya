@@ -120,16 +120,17 @@ export function HeroCarousel({ children }: { children: ReactNode }) {
           {<span aria-hidden="true">{paused ? "▶" : "Ⅱ"}</span> }
         </button> */}
         <div className="hero-dots">
+          {/* Form extensions can add fdprocessedid to carousel buttons before hydration. */}
           {slides.map((_, i) => (
-            <button key={i} type="button" aria-label={`Show slide ${i + 1}`} aria-current={frame.active === i}
+            <button suppressHydrationWarning key={i} type="button" aria-label={`Show slide ${i + 1}`} aria-current={frame.active === i}
               onClick={() => move(i - frame.active)} />
           ))}
         </div>
         <div className="flex justify-self-end">
-          <button className="hero-prev" type="button" aria-label="Previous slide" onClick={() => move(-1)}>
+          <button suppressHydrationWarning className="hero-prev" type="button" aria-label="Previous slide" onClick={() => move(-1)}>
             <span><Icon name="chevron" className="size-4 rotate-90" /></span>
           </button>
-          <button className="hero-next" type="button" aria-label="Next slide" onClick={() => move(1)}>
+          <button suppressHydrationWarning className="hero-next" type="button" aria-label="Next slide" onClick={() => move(1)}>
             <span><Icon name="chevron" className="size-4 -rotate-90" /></span>
           </button>
         </div>

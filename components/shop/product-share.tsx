@@ -39,7 +39,8 @@ export function ProductShare({ name, slug, compact, overlay }: Props) {
   }
 
   return <>
-    <button type="button" aria-label={`Share ${name}`} title="Share product" onClick={share}
+    {/* Form extensions can add fdprocessedid before React hydrates this control. */}
+    <button suppressHydrationWarning type="button" aria-label={`Share ${name}`} title="Share product" onClick={share}
       className={overlay ? "absolute right-0 top-11 z-10 grid size-11 place-items-center rounded-full text-white hover:bg-white/80 hover:text-olive sm:right-1 sm:top-12 [&>svg]:drop-shadow-md sm:[&>svg]:size-6"
         : compact ? "grid size-11 shrink-0 place-items-center rounded-md border border-olive/25 hover:bg-peach"
         : "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-olive/30 px-3 text-sm font-medium text-olive hover:bg-peach"}>

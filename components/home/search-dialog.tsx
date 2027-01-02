@@ -109,7 +109,9 @@ export function SearchDialog() {
 
   return (
     <>
+      {/* Form extensions can add fdprocessedid before React hydrates this control. */}
       <button
+        suppressHydrationWarning
         ref={trigger}
         type="button"
         className="icon-button"

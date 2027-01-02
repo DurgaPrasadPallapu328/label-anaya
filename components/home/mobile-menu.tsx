@@ -29,7 +29,8 @@ export function MobileMenu() {
 
   return (
     <div className="mobile-navigation-trigger">
-      <button ref={trigger} type="button" className="icon-button menu-trigger" aria-label="Open navigation" aria-expanded={open} aria-controls="mobile-navigation" onClick={() => { dialog.current?.showModal(); setOpen(true); }}>
+      {/* Form extensions can add fdprocessedid before React hydrates this control. */}
+      <button suppressHydrationWarning ref={trigger} type="button" className="icon-button menu-trigger" aria-label="Open navigation" aria-expanded={open} aria-controls="mobile-navigation" onClick={() => { dialog.current?.showModal(); setOpen(true); }}>
         <Icon name="menu" />
       </button>
       <dialog ref={dialog} id="mobile-navigation" aria-labelledby="mobile-menu-title" className="mobile-menu bg-cream" onClose={() => {
